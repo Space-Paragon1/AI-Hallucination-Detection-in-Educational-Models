@@ -52,7 +52,9 @@ make api                       # API on http://localhost:8000 (interactive docs 
 make web                       # UI on http://localhost:5173
 ```
 
-Or with Docker: `docker compose up --build` gives the UI on http://localhost:8080 and the API on :8000.
+Or with Docker: `docker compose up --build` (or `make up`) gives the UI on http://localhost:8080 and the API
+on :8000. Teacher feedback is kept in the `feedback` volume. On macOS without Docker Desktop,
+`brew install colima docker docker-compose && colima start` works.
 
 `make help` lists every task: `lint`, `test`, `reproduce`, `retrain`, and more.
 

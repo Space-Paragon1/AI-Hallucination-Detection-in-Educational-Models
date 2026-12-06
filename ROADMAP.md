@@ -4,8 +4,8 @@ This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes 
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
 **Status (v1.0.0):** Phases 0–6 are implemented. Results are in [docs/results.md](docs/results.md).
-Two items are written but have not yet been run: the Docker images (Docker was not available on the
-development machine) and the GitHub Actions workflow (it runs on the first push).
+The Docker stack is built and smoke-tested (Colima on macOS). The GitHub Actions workflow runs on
+the first push.
 
 ## Audit of v0.2: what was actually wrong
 
@@ -95,7 +95,8 @@ development machine) and the GitHub Actions workflow (it runs on the first push)
 ## Phase 6: Shipping (fixes A13)
 - [x] GitHub Actions CI: ruff, pytest (with coverage), benchmark regression gate, frontend lint + build,
       Docker build + smoke test (`.github/workflows/ci.yml`; first run pending)
-- [x] Multi-stage Docker images + `docker-compose.yml` (API + static web; not yet built locally)
+- [x] Multi-stage Docker images + `docker-compose.yml` (API + static web; verified: health, scoring, batch,
+      feedback volume, timeouts, CORS, CSP, non-root user)
 - [x] Makefile overhaul (`setup`, `lint`, `test`, `benchmark`, `train`, `evaluate`, `report`, `up`)
 - [x] README rewrite with honest results; updated model card, datasheet, architecture, technical report
 
