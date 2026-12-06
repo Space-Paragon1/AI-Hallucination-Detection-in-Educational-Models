@@ -1,55 +1,56 @@
-import logging
-from fastapi import APIRouter, HTTPException
-from backend.app.core.schemas import ScoreRequest, ScoreResponse
-from backend.app.core.model_store import load_artifacts
-from backend.app.core.scoring import build_features, heuristic_risk
-from backend.app.policy.decision import policy_from_risk, reasons_from_signals
+from __future__ import annotations
 
-logger = logging.getLogger(__name__)
+from fastapi import APIRouter, HTTPException, Request
 
-router = APIRouter()
+from backend.app.core.config import get_settings
+from backend.app.core.schemas import (
+    BatchRequest,
+    BatchResponse,
+    BatchResult,
+    ScoreRequest,
+    ScoreResponse,
+)
+from backend.app.services.scorer import Scorer, summarize
 
-_model, _vec = load_artifacts()
+router = APIRouter(tags=["scoring"])
 
 
-@router.post("/score", response_model=ScoreResponse)
-def score(req: ScoreRequest):
-    try:
-        feats = build_features(
-            req.question,
-            req.model_answer,
-            student_level=req.student_level,
-        )
-    except Exception as exc:
-        logger.error("Feature extraction failed: %s", exc, exc_info=True)
-        raise HTTPException(status_code=422, detail=f"Feature extraction error: {exc}")
+def _check_limits(question: str, answer: str) -> None:
+    s = get_settings()
+    if len(question) > s.max_question_chars:
+        raise HTTPException(413, f"question exceeds {s.max_question_chars} characters")
+    if len(answer) > s.max_answer_chars:
+        raise HTTPException(413, f"model_answer exceeds {s.max_answer_chars} characters")
 
-    heur = heuristic_risk(feats, student_level=req.student_level)
 
-    if _model is None or _vec is None:
-        risk = heur
-    else:
-        try:
-            feats_numeric = {
-                k: v
-                for k, v in feats.items()
-                if k not in ("eq_note", "step_note", "calc_note", "calc_kind")
-            }
-            X = _vec.transform([feats_numeric])
-            ml_risk = float(_model.predict_proba(X)[0, 1])
-            # Take the maximum: ML score or heuristic override
-            risk = max(ml_risk, heur)
-        except Exception as exc:
-            logger.warning("ML model failed, using heuristic: %s", exc)
-            risk = heur
+def _scorer(request: Request) -> Scorer:
+    return request.app.state.scorer
 
-    label, action = policy_from_risk(risk, student_level=req.student_level)
-    reasons = reasons_from_signals(feats)
 
-    return ScoreResponse(
-        risk=risk,
-        label=label,
-        action=action,
-        reasons=reasons,
-        features=feats,
+@router.post("/v1/score", response_model=ScoreResponse, summary="Score one tutor answer")
+def score(req: ScoreRequest, request: Request) -> ScoreResponse:
+    _check_limits(req.question, req.model_answer)
+    return _scorer(request).score_one(
+        req.question, req.model_answer, req.student_level, getattr(request.state, "request_id", None)
     )
+
+
+@router.post("/v1/score/batch", response_model=BatchResponse, summary="Score many tutor answers")
+def score_batch(req: BatchRequest, request: Request) -> BatchResponse:
+    s = get_settings()
+    if len(req.items) > s.max_batch_items:
+        raise HTTPException(413, f"batch exceeds {s.max_batch_items} items")
+    for item in req.items:
+        _check_limits(item.question, item.model_answer)
+    results = _scorer(request).score_many(
+        [(i.question, i.model_answer, i.student_level) for i in req.items],
+        getattr(request.state, "request_id", None),
+    )
+    return BatchResponse(
+        results=[BatchResult(id=i.id, result=r) for i, r in zip(req.items, results, strict=True)],
+        summary=summarize(results),
+    )
+
+
+# v0.2 compatibility: same contract, superset response.
+router.add_api_route("/score", score, methods=["POST"], response_model=ScoreResponse, include_in_schema=False)

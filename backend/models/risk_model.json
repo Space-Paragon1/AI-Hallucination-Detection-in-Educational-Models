@@ -1,0 +1,216 @@
+{
+ "format": "hallucination-guard/logreg-isotonic@1",
+ "version": "1.0.0+55b6c44e958d",
+ "created_at": "2026-12-06T23:32:08+00:00",
+ "features": [
+  "final_pass",
+  "final_fail",
+  "final_inconclusive",
+  "step_fail",
+  "arithmetic_fail",
+  "step_warn",
+  "verified_step_frac",
+  "relations_checked",
+  "problem_supported",
+  "answer_found",
+  "missing_constant",
+  "approximate_claim",
+  "hedge_count",
+  "confident_count",
+  "self_correction",
+  "mentions_check",
+  "has_final_marker",
+  "n_steps_log",
+  "answer_len_log",
+  "relation_count_log",
+  "novel_number_frac"
+ ],
+ "mean": [
+  0.29123299,
+  0.20876701,
+  0.5,
+  0.15672538,
+  0.0386309,
+  0.0,
+  0.17436504,
+  0.98899119,
+  0.5,
+  0.5,
+  0.00520416,
+  0.0,
+  0.09727782,
+  0.09527622,
+  0.0,
+  0.0356285,
+  0.71377102,
+  1.48171303,
+  4.50550605,
+  1.15735751,
+  0.48872716
+ ],
+ "scale": [
+  0.45433064,
+  0.40642754,
+  0.5,
+  0.42685193,
+  0.19271367,
+  1.0,
+  0.26550274,
+  1.39184363,
+  0.5,
+  0.5,
+  0.07195193,
+  1.0,
+  0.30433319,
+  0.30033625,
+  1.0,
+  0.18536211,
+  0.45199773,
+  0.41929427,
+  0.91948959,
+  0.52353741,
+  0.24932677
+ ],
+ "coef": [
+  -2.17739698,
+  2.38355289,
+  0.04103326,
+  3.81987219,
+  1.59831098,
+  0.0,
+  -0.5262641,
+  0.32884427,
+  -0.04103326,
+  -0.04103326,
+  -0.01420277,
+  0.0,
+  -0.04413352,
+  0.01072192,
+  0.0,
+  -0.11767108,
+  0.01973042,
+  0.17939925,
+  -0.08379069,
+  -0.02928567,
+  -0.0196869
+ ],
+ "intercept": 1.32943911,
+ "calibration": {
+  "x": [
+   0.0,
+   0.00074955,
+   0.35414283,
+   0.3564705,
+   0.50263157,
+   0.50279031,
+   0.50377179,
+   0.50384306,
+   0.56838778,
+   0.56931724,
+   0.57165447,
+   0.5725026,
+   0.59765233,
+   0.95010896,
+   1.0,
+   1.0
+  ],
+  "y": [
+   0.01,
+   0.01,
+   0.01,
+   0.491848,
+   0.491848,
+   0.5,
+   0.5,
+   0.505774,
+   0.505774,
+   0.666667,
+   0.666667,
+   0.833333,
+   0.833333,
+   0.99,
+   0.99,
+   0.99
+  ]
+ },
+ "training": {
+  "data": "HG-Bench train (problem-disjoint), verifier dropout x2",
+  "n_train_rows": 4996,
+  "calibration": "isotonic on HG-Bench dev (original + masked)",
+  "regularization_C": 0.5,
+  "verifier_code_version": "55b6c44e958d",
+  "benchmark_manifest_sha256_16": "eb3f7a701f8ad528"
+ },
+ "metrics": {
+  "dev_calibrated": {
+   "n": 834,
+   "auroc": 1.0,
+   "auprc": 1.0,
+   "brier": 0.0001
+  },
+  "dev_masked_calibrated": {
+   "n": 834,
+   "auroc": 0.5179,
+   "auprc": 0.5199,
+   "brier": 0.2477
+  },
+  "candidates": {
+   "logistic_regression": {
+    "dev": {
+     "n": 834,
+     "auroc": 1.0,
+     "auprc": 1.0,
+     "brier": 0.0001
+    },
+    "dev_masked": {
+     "n": 834,
+     "auroc": 0.4915,
+     "auprc": 0.5035,
+     "brier": 0.2521
+    }
+   },
+   "gradient_boosting": {
+    "dev": {
+     "n": 834,
+     "auroc": 1.0,
+     "auprc": 1.0,
+     "brier": 0.0
+    },
+    "dev_masked": {
+     "n": 834,
+     "auroc": 0.5374,
+     "auprc": 0.5592,
+     "brier": 0.2629
+    }
+   },
+   "random_forest": {
+    "dev": {
+     "n": 834,
+     "auroc": 1.0,
+     "auprc": 1.0,
+     "brier": 0.0018
+    },
+    "dev_masked": {
+     "n": 834,
+     "auroc": 0.551,
+     "auprc": 0.5658,
+     "brier": 0.2547
+    }
+   },
+   "text_only_lr": {
+    "dev": {
+     "n": 834,
+     "auroc": 0.4916,
+     "auprc": 0.5033,
+     "brier": 0.2522
+    },
+    "dev_masked": {
+     "n": 834,
+     "auroc": 0.4916,
+     "auprc": 0.5033,
+     "brier": 0.2522
+    }
+   }
+  }
+ }
+}

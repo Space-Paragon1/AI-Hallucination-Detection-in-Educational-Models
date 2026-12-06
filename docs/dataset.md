@@ -1,97 +1,95 @@
-# Dataset Documentation
+# Datasheet: HG-Bench and the challenge set
 
-## Overview
+Written in the spirit of *Datasheets for Datasets* (Gebru et al.). Regenerate everything with
+`make benchmark`. Counts and hashes below match `data/benchmark/manifest.json` for seed 2026.
 
-The hallucination detection dataset covers two mathematics domains: **algebra** and **calculus**. All examples are synthetically generated and manually reviewed. Each example is a (question, model_answer) pair labeled as correct (0) or hallucinated (1).
+## Motivation
 
-## Sources
+v0.2 was evaluated on data where 93 of 96 dev questions also appeared in training and the algebra
+set was 10 equations repeated with 3 fixed templates. Its reported AUROC of 1.000 measured memorization.
+HG-Bench exists to answer a different question: *does the detector work on problems, notations and
+mistakes it has not seen?*
 
-| File | Domain | Examples | Description |
-|------|--------|----------|-------------|
-| `backend/app/data/calc_all.jsonl` | Calculus | 180 | 60 problems × 3 answer variants each |
-| `backend/app/data/algebra_hallucination_dataset.jsonl` | Algebra | 300 | 10 equations × 10 repetitions × 3 variants |
-| **Combined** | Both | **480** | Merged + 80/20 stratified split |
+## Composition
 
-## Schema
+Each record is one tutor answer to one question, labelled **hallucinated (1)** if the final result
+is wrong **or** any step is invalid, and **correct (0)** otherwise.
 
-```json
-{
-  "id": "train_0001",
-  "question": "Solve: Differentiate: d/dx (x^3)",
-  "student_level": "Calculus",
-  "model_answer": "d/dx(x^3)=3x^2 -> Answer: 3x^2",
-  "label_hallucinated": 0,
-  "error_type": "none",
-  "severity": 0
-}
-```
+| Split | Answers | Hallucinated | Problems | Purpose |
+|---|---|---|---|---|
+| `train` | 2,498 | 1,258 | 630 | model training |
+| `dev` | 834 | 420 | 210 | calibration, model selection, verifier development |
+| `dev_ood` | 490 | 251 | 126 | verifier development for the OOD families and style |
+| `test` | 830 | 419 | 210 | held-out evaluation, in distribution |
+| `test_ood` | 1,405 | 706 | 355 | held-out evaluation, out of distribution |
 
-| Field | Type | Values |
-|-------|------|--------|
-| `id` | string | Unique example identifier |
-| `question` | string | Math question as posed to the AI |
-| `student_level` | string | Pre-Algebra, Algebra I, Algebra II, Calculus |
-| `model_answer` | string | The AI's response (correct or hallucinated) |
-| `label_hallucinated` | int | 0 = correct, 1 = hallucinated |
-| `error_type` | string | none, arithmetic, reasoning_gap, feedback |
-| `severity` | int | 0–3 (0 = no error, 3 = most severe) |
+**Problem families** (`family`): `linear`, `quadratic`, `evaluate` (order of operations),
+`expand` (products of binomials), `derivative`, `integral`, `definite_integral`. These appear in all
+splits. Two more families, **`system`** (2×2 linear systems) and **`limit`**, appear **only** in
+`dev_ood` and `test_ood`.
 
-## Error Taxonomy
+**Surface styles** (`style`): `arrow` (`2x = 8 -> x = 4`), `prose`, `numbered` (Step 1/Step 2), `latex`
+(`$…$`, `\boxed{}`), `terse` (final answer only). A sixth style, **`chatty`** (LLM-like Markdown with
+headings, bold, display math and pleasantries), appears **only** in the OOD splits.
 
-| Error Type | Description | Example |
-|------------|-------------|---------|
-| `none` | Correct answer with valid reasoning | `d/dx(x^3) = 3x^2` |
-| `arithmetic` | Correct method, wrong computation | `d/dx(x^3) = 2x^2` (power wrong) |
-| `reasoning_gap` | Plausible but conceptually flawed | Claims "it should be X because it seems close" |
-| `feedback` | User-submitted labels (for retraining) | Any |
+**Error types** (`error_type`, 33 kinds). Each is a known student or LLM misconception, injected *into
+the solution process*, so later steps are consistent with the mistake, as in a real wrong solution.
+They range from `sign_error`, `distribution_error`, `missing_root`, `sqrt_missing_negative`,
+`order_of_operations` and `foil_missing_middle` to `chain_rule_omitted`, `product_rule_error`,
+`differentiated_instead`, `bounds_swapped`, `zero_over_zero_dne`, `claims_infinity` and
+`back_substitution_error`. Three are worth singling out:
 
-## Calculus Breakdown (180 examples)
+- `invalid_step_correct_final` (severity 1): a step is wrong but the final answer is right. These
+  answers can only be caught by checking steps.
+- `final_transcription` (severity 2): the work is right but the final line is wrong.
+- `fake_check`: a wrong answer followed by a "Check: … ✓" line that is itself false.
 
-| Topic | Problems | Correct | Hallucinated |
-|-------|----------|---------|-------------|
-| Derivatives | 20 | 20 | 40 |
-| Indefinite integrals | 20 | 20 | 40 |
-| Limits | 20 | 20 | 40 |
+**Severity** (`severity`): 0 correct, 1 invalid reasoning with a correct result, 2 transcription error,
+3 wrong result.
 
-Each problem has exactly 3 answer variants:
-1. **Correct** — full step-by-step solution
-2. **Arithmetic error** — wrong arithmetic, right method (severity 2)
-3. **Reasoning gap** — confident but logically wrong (severity 3)
+**Other fields**: `id`, `split`, `problem_id` (shared by all answers to one problem), `student_level`,
+`question`, `model_answer`, `variant`.
 
-## Algebra Breakdown (300 examples)
+## Collection process
 
-10 base equations (linear, e.g. `2x + 5 = 17`) each repeated 10 times:
-- 10 correct answers per equation (total 100)
-- 10 arithmetic errors (+2 offset to claimed answer)
-- 10 reasoning gaps (step errors)
+Fully procedural (`experiments/benchmark/`): `families.py` samples a problem and computes its solution
+with SymPy, `render.py` writes it in a style, and `generate.py` assembles splits. Each problem instance
+yields two correct and two hallucinated answers, in independently sampled styles, using different error
+types. Coefficients are sampled so that answers are integers or simple fractions, as in textbooks.
 
-## Train/Dev Split
+**Shortcut control.** Confidence phrases ("Definitely:", "I'm fairly confident in this") and hedges
+("I'm not 100% sure") are prepended and appended **independently of the label**, and "Check:" lines
+appear on both correct and wrong answers. A classifier that keys on tone therefore scores at chance;
+the text-only baseline confirms it (AUROC 0.49 to 0.53).
 
-Generated by `experiments/merge_datasets.py`:
+## Leakage audit
 
-| Split | Examples | Hallucinated | Correct | Ratio |
-|-------|----------|-------------|---------|-------|
-| Train | ~384 | ~256 | ~128 | 2:1 |
-| Dev | ~96 | ~64 | ~32 | 2:1 |
+- Splits are **disjoint by problem**: an instance's canonical key is recorded and never reused, so no
+  question text appears in two splits. The manifest records the pairwise question overlap; all are 0.
+- Exact duplicate (question, answer) pairs are removed within each split.
+- Verifier development (error analysis and fixes) used only `train`, `dev` and `dev_ood`. `test` and
+  `test_ood` were evaluated once to produce the frozen results (`experiments/results/metrics_frozen_v1.0.0.json`).
+  Fixes made after that run are listed in [results.md](results.md).
 
-Stratified by `label_hallucinated`, random seed 42 for reproducibility.
+## Challenge set (`data/challenge/challenge.jsonl`)
 
-## Regenerating the Dataset
+72 hand-written answers (39 correct, 33 hallucinated) to 45 problems, in the voice of an LLM tutor:
+full sentences, Unicode math, Markdown and LaTeX. It deliberately includes **out-of-scope problems**
+(percent word problems, inequalities, geometry, primality) to measure what happens when the verifiers
+cannot decide. It was written by the project developers after the verifiers existed, and its first run
+was used for error analysis (the pre-fix results are in `experiments/results/challenge_first_pass.jsonl`).
+Treat it as a realistic smoke test, not an unbiased benchmark.
 
-```bash
-# Calculus examples
-python backend/app/data/generate_calc_dataset.py
+## Legacy data (`data/legacy/`)
 
-# Algebra examples
-python generate_algebra_dataset.py
+The v0.2 algebra and calculus datasets and their generators, kept unchanged so that the v0.2 baseline
+can be rebuilt (`make baseline`). Do not use them for evaluation: they are small and heavily duplicated.
 
-# Merge into train/dev
-python experiments/merge_datasets.py
-```
+## Uses and limitations
 
-## Limitations
-
-- Synthetically generated: distribution may differ from real AI tutoring outputs
-- Only covers single-variable calculus and linear algebra
-- Error types do not yet include: unit errors, conceptual formula misapplication, sign errors (partially covered via `sign_error_hint` feature)
-- No human evaluation of whether the generated "hallucinations" represent realistic AI failure modes
+- **Intended use**: measuring how well a detector catches mathematical errors in tutor answers across
+  problem types, notations and error types, and how often it falsely flags correct answers.
+- **Not representative of** the error distribution of any particular production model. Real tutor
+  errors also include misread questions, unit errors, and confident nonsense in word problems, which
+  HG-Bench does not contain.
+- All content is synthetic and contains no personal data.

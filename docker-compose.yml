@@ -1,0 +1,25 @@
+# docker compose up --build  ->  UI on http://localhost:8080, API on http://localhost:8000/docs
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      HG_VERIFY_WORKERS: "2"
+      HG_VERIFY_TIMEOUT_S: "5"
+      HG_CORS_ORIGINS: "http://localhost:8080"
+    volumes:
+      - feedback:/data
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  feedback:

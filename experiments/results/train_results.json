@@ -1,0 +1,72 @@
+{
+  "dev_calibrated": {
+    "n": 834,
+    "auroc": 1.0,
+    "auprc": 1.0,
+    "brier": 0.0001
+  },
+  "dev_masked_calibrated": {
+    "n": 834,
+    "auroc": 0.5179,
+    "auprc": 0.5199,
+    "brier": 0.2477
+  },
+  "candidates": {
+    "logistic_regression": {
+      "dev": {
+        "n": 834,
+        "auroc": 1.0,
+        "auprc": 1.0,
+        "brier": 0.0001
+      },
+      "dev_masked": {
+        "n": 834,
+        "auroc": 0.4915,
+        "auprc": 0.5035,
+        "brier": 0.2521
+      }
+    },
+    "gradient_boosting": {
+      "dev": {
+        "n": 834,
+        "auroc": 1.0,
+        "auprc": 1.0,
+        "brier": 0.0
+      },
+      "dev_masked": {
+        "n": 834,
+        "auroc": 0.5374,
+        "auprc": 0.5592,
+        "brier": 0.2629
+      }
+    },
+    "random_forest": {
+      "dev": {
+        "n": 834,
+        "auroc": 1.0,
+        "auprc": 1.0,
+        "brier": 0.0018
+      },
+      "dev_masked": {
+        "n": 834,
+        "auroc": 0.551,
+        "auprc": 0.5658,
+        "brier": 0.2547
+      }
+    },
+    "text_only_lr": {
+      "dev": {
+        "n": 834,
+        "auroc": 0.4916,
+        "auprc": 0.5033,
+        "brier": 0.2522
+      },
+      "dev_masked": {
+        "n": 834,
+        "auroc": 0.4916,
+        "auprc": 0.5033,
+        "brier": 0.2522
+      }
+    }
+  }
+}

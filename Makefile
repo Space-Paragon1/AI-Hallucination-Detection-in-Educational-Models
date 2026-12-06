@@ -1,32 +1,74 @@
-.PHONY: test serve frontend install train retrain smoke
+# Hallucination Guard — common tasks. `make help` lists them.
+PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
+NPM ?= npm
 
-# Run all backend tests
-test:
-	python -m pytest tests/ -v
+.DEFAULT_GOAL := help
+.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain up down clean
 
-# Start the FastAPI backend (http://localhost:8000)
-serve:
-	uvicorn backend.app.main:app --reload
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
 
-# Start the React dev server (http://localhost:5173)
-frontend:
-	cd frontend && npm run dev
+PYTHON ?= python3
 
-# Install frontend dependencies
-install:
-	cd frontend && npm install
+setup: ## Create .venv (Python 3.10+; e.g. make setup PYTHON=python3.12) and install all dependencies
+	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else "Python 3.10+ is required; run: make setup PYTHON=python3.12")'
+	[ -x .venv/bin/python ] || $(PYTHON) -m venv .venv
+	.venv/bin/pip install -q -r requirements-dev.txt
+	cd frontend && $(NPM) ci --no-audit --no-fund
 
-# Run full ML pipeline: merge → train → eval → ablation
-train:
-	bash experiments/run_all.sh
+lint: ## Ruff (Python) and ESLint (frontend)
+	$(PY) -m ruff check backend experiments tests
+	cd frontend && $(NPM) run lint
 
-# Retrain model from collected user feedback
-retrain:
-	python experiments/retrain_from_feedback.py
+test: ## All tests: pytest (with coverage) and vitest
+	$(PY) -m pytest --cov=backend --cov-report=term-missing:skip-covered
+	cd frontend && $(NPM) test
 
-# Quick API smoke test (requires backend running)
-smoke:
-	curl -s -X POST http://localhost:8000/score \
-	  -H "Content-Type: application/json" \
-	  -d "{\"question\":\"Solve: 2x+5=17\",\"model_answer\":\"2x=12 -> x=6\",\"student_level\":\"Algebra I\"}" \
-	  | python -m json.tool
+test-fast: ## Backend tests, skipping the slow process-pool test
+	$(PY) -m pytest -q -m "not slow"
+
+api: ## Run the API with auto-reload on http://localhost:8000 (docs at /docs)
+	$(PY) -m uvicorn backend.app.main:app --reload --port 8000
+
+web: ## Run the UI dev server on http://localhost:5173 (proxies the API)
+	cd frontend && $(NPM) run dev
+
+smoke: ## Score one wrong answer against a running API
+	curl -s -X POST http://localhost:8000/v1/score -H "Content-Type: application/json" \
+	  -d '{"question":"Solve for x: 2x + 5 = 17","model_answer":"2x = 12 -> x = 5","student_level":"Algebra I"}' \
+	  | $(PY) -m json.tool
+
+# ---- research pipeline (results in experiments/results, report in docs/results.md) ----
+benchmark: ## Regenerate HG-Bench (deterministic, seed 2026)
+	$(PY) -m experiments.benchmark.generate
+
+featurize: ## Run verification over every split (cached by verifier code hash)
+	$(PY) -m experiments.featurize
+
+baseline: ## Rebuild the v0.2 baseline from git history and score the held-out splits
+	$(PY) -m experiments.baselines.legacy_v02
+
+train: featurize ## Train + calibrate the risk model -> backend/models/risk_model.json
+	$(PY) -m experiments.train
+
+evaluate: ## Evaluate all systems on test / test_ood / challenge -> experiments/results/metrics.json
+	$(PY) -m experiments.evaluate
+
+report: ## Render docs/results.md and figures
+	$(PY) -m experiments.report
+
+reproduce: benchmark featurize baseline train evaluate report ## Everything, from data to report
+
+retrain: ## Fold teacher feedback into a candidate model (add PROMOTE=1 to deploy it)
+	$(PY) -m experiments.retrain_from_feedback $(if $(PROMOTE),--promote,)
+
+# ---- containers ----
+up: ## docker compose: UI on :8080, API on :8000
+	docker compose up --build -d
+
+down: ## Stop the containers
+	docker compose down
+
+clean: ## Remove caches and build output (keeps data, model and results)
+	rm -rf .pytest_cache .ruff_cache .coverage htmlcov experiments/cache frontend/dist
+	find . -name __pycache__ -type d -prune -not -path './.venv/*' -exec rm -rf {} +

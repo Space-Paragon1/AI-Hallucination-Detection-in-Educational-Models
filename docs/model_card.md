@@ -1,88 +1,77 @@
-# Model Card: Hallucination Risk Classifier
+# Model card: Hallucination Guard risk model v1.0.0
 
-## Model Overview
+Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
+`backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
+`experiments/train.py` and served at `GET /v1/meta`.
 
-**Name:** Hallucination Risk Classifier  
-**Version:** 1.0  
-**Type:** Binary classifier (hallucinated=1, correct=0)  
-**Output:** Calibrated probability (0.0–1.0) representing hallucination risk
+## Model details
 
-## Intended Use
+- **What it is**: L2-regularized logistic regression (C = 0.5) over 21 features, followed by isotonic
+  calibration (16 knots), stored as JSON and evaluated with NumPy. No pickles, and no scikit-learn at
+  runtime.
+- **What it outputs**: P(the tutor answer is hallucinated), meaning a wrong final result *or* an invalid
+  step. In the service this probability is then **clipped to the bounds implied by the symbolic
+  verdict** (`backend/app/core/scoring.py`), so the model can never overrule a proof.
+- **Inputs**: 12 verifier features (final answer verified, contradicted or inconclusive; number of failing
+  steps and arithmetic errors; share of steps verified; whether the problem type is supported; whether
+  a claim was found; missing `+ C`; approximate claim) and 9 text features (hedges, overconfident words,
+  self-correction, mentions of checking, a final-answer marker, step count, length, number of
+  equations, share of numbers not in the question).
+- **Explainability**: each response includes the per-feature logit contributions
+  `coef × (x − mean) / scale`, which the UI shows as "What moved the risk".
+- **Alternatives considered**: gradient boosting and random forests (see [results.md](results.md),
+  "Model selection"). They match logistic regression when evidence is available and gain about 0.05 AUROC
+  when it is masked, still near chance. Logistic regression was kept for portability and exact
+  explanations.
 
-This model is designed to be used as a **verification layer in AI math tutoring systems**. It intercepts AI-generated math answers before they reach students and flags likely hallucinations for review.
+## Intended use
 
-**Primary use case:** Educational AI safety — detecting incorrect AI answers in algebra and calculus tutoring (grades 6–12 and introductory college).
+- **Primary**: a gate in AI tutoring systems that decides whether a math answer is shown as is, shown
+  with a prompt to check, or withheld and regenerated, with thresholds by student level.
+- **Secondary**: offline auditing of tutor-model outputs (batch API, CSV export) and collecting teacher
+  labels.
+- **Out of scope**: grading student work, any high-stakes decision about a student, non-math content,
+  and math outside the verified problem types (word problems, inequalities, proofs), where the output is
+  `unverified` with risk near 0.5.
 
-**Not intended for:** General-purpose factual verification, non-mathematical domains, or high-stakes automated decisions without human oversight.
+## Training data
 
-## Training Data
-
-- **Domain:** Algebra (linear equations) and Calculus (derivatives, integrals, limits)
-- **Size:** ~384 training examples (80% of 480 total)
-- **Generation:** Synthetic — programmatically generated correct answers and hallucination variants
-- **Class balance:** ~2:1 hallucinated:correct (reflects that AI errors are more common than correct answers in the data generation process)
-
-See `docs/dataset.md` for full details.
-
-## Model Architecture
-
-The risk score is computed as:
-
-```
-final_risk = max(heuristic_risk, ml_model_risk) + student_level_adjustment
-```
-
-**Heuristic component:** Rule-based overrides from symbolic verifiers (SymPy):
-- Calculus symbolic mismatch → 0.95
-- Algebra plug-in failure → 0.90
-- No steps shown → 0.60
-
-**ML component:** Best of {LogisticRegression + isotonic calibration, RandomForest, GradientBoosting} selected by 5-fold AUROC.
-
-**Probability calibration:** CalibratedClassifierCV (isotonic method) is applied to LogisticRegression to ensure output probabilities are well-calibrated.
-
-## Features
-
-16 features in total — see `docs/experiments.md#feature-description` for the full list. Key features include:
-- Symbolic verifier signals (eq_plug_ok, step_consistent, calc_verified)
-- Linguistic signals (hedge_count, confident_count, has_steps)
-- Student level encoding (ordinal: 0=Pre-Algebra to 3=Calculus)
+HG-Bench `train` (2,498 answers, 630 problems; [datasheet](dataset.md)), duplicated with verifier
+evidence masked ("verifier dropout", 4,996 rows), so that behaviour without evidence is learned rather
+than extrapolated. Calibration uses HG-Bench `dev` (original + masked). Neither `test` split, nor
+`test_ood`, nor the challenge set, is used for training or calibration.
 
 ## Evaluation
 
-Evaluated on a held-out dev set (~96 examples, stratified).
+Frozen first evaluation of the held-out data. The full deployed system is the model plus evidence bounds;
+95% cluster-bootstrap CIs are over problems.
 
-| Metric | Value |
-|--------|-------|
-| AUROC | Run `python experiments/eval.py` |
-| F1 | Run `python experiments/eval.py` |
-| Calibration | See `experiments/results/eval_results.json` |
+| Split | AUROC | Hallucinations blocked | Correct answers blocked | Correct answers flagged for review | ECE |
+|---|---|---|---|---|---|
+| Test (n = 830) | 1.000 [1.000, 1.000] | 99.8% [99.3, 100] | 0.0% [0, 0] | 0.2% | 0.010 |
+| Test-OOD (n = 1,405) | 0.999 [0.997, 1.000] | 99.9% [99.4, 100] | 0.0% [0, 0] | 0.0% | 0.009 |
+| Challenge (n = 72) | 0.986 [0.957, 0.998] | 81.8% [67.7, 93.8] | 0.0% [0, 0] | 15.4% | 0.010 |
 
-Per-domain and per-error-type breakdowns are available in `experiments/results/eval_results.json` after running the pipeline.
+With verifier evidence masked, the model's AUROC on dev is 0.52: on its own the text carries almost no
+signal (by design of the benchmark). Nearly all of the detection comes from the verifiers. The model's
+job is calibration, plus a sensible fallback when no evidence is available.
 
-## Limitations
+## Ethical considerations and risks
 
-1. **Synthetic data only.** The training data was programmatically generated. Performance on real AI tutor outputs has not been measured.
-2. **Limited algebra coverage.** Only solves for single variable x. Does not handle systems of equations, polynomial factoring, or inequalities.
-3. **Calculus scope.** Handles single-variable derivatives, indefinite/definite integrals, and limits. No support for multivariable calculus, series, or differential equations.
-4. **Small training set.** ~384 examples is small for production. The model benefits significantly from feedback-driven retraining (`experiments/retrain_from_feedback.py`).
-5. **Expression parsing fragility.** SymPy-based verification may fail on non-standard notation or ambiguous expressions, falling back to heuristic scoring.
-6. **Student level is ordinal only.** The model encodes student level as 0–3. The relationship between level and error rate is assumed monotonic and may not hold for all topics.
+- **False reassurance** is the costliest failure: an `allow` on a wrong answer teaches a student
+  something false. Evidence bounds cap the risk of a fully verified answer at 0.25, and every *correct*
+  verdict comes from re-solving the problem, not from the model. Unverifiable answers are never allowed
+  automatically: their risk is floored at 0.5, above every level's review threshold (a tested
+  guarantee).
+- **False alarms** cost trust and teacher time. No correct answer in any held-out split was blocked, but
+  out-of-scope correct answers are sent to review (15% of correct challenge answers).
+- **Distribution shift**: the training data is synthetic. Expect lower recall on unusual phrasing.
+  Extraction failures degrade to `unverified` (review), not to `correct`.
+- **Feedback loop**: `make retrain` excludes labels that disagree with the verifiers until a person
+  triages them, so a mislabelled example cannot silently move the model away from a proof.
 
-## Ethical Considerations
+## Caveats
 
-- **False positives** (blocking a correct answer) may frustrate students and undermine trust in the tutoring system. Monitor precision carefully.
-- **False negatives** (passing a hallucinated answer) may mislead students, which is the primary harm this system is designed to prevent.
-- **Feedback collection** is used only for model improvement. No personally identifiable information should be included in feedback notes.
-- This model should be used as a **support tool** for educators and system designers, not as an autonomous gatekeeper without human oversight.
-
-## How to Update the Model
-
-```bash
-# 1. Collect feedback via the /feedback endpoint (stored in backend/data/feedback.jsonl)
-# 2. Retrain incorporating feedback + uncertainty sampling:
-python experiments/retrain_from_feedback.py
-
-# 3. Or run the full pipeline fresh:
-bash experiments/run_all.sh
-```
+The benchmark's error types were designed by the same developers who wrote the verifiers. The challenge
+set is small and was also written by the developers. Before relying on these numbers in a deployment,
+collect teacher-labelled answers from the tutor model actually in use.

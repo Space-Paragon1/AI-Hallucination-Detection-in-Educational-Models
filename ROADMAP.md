@@ -1,0 +1,115 @@
+# Roadmap: Hallucination Guard → top tier
+
+This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
+the audit found. Phases are ordered so that each one gives the next a trustworthy base.
+
+**Status (v1.0.0):** Phases 0–6 are implemented. Results are in [docs/results.md](docs/results.md).
+Two items are written but have not yet been run: the Docker images (Docker was not available on the
+development machine) and the GitHub Actions workflow (it runs on the first push).
+
+## Audit of v0.2: what was actually wrong
+
+| # | Finding | Evidence | Severity |
+|---|---------|----------|----------|
+| A1 | **Reported metrics are an artifact of leakage.** The dev split shares 93/96 questions and 71/96 exact (question, answer) pairs with train. Algebra data is 10 equations × 10 identical copies × 3 fixed templates. | `probe.py`: unique dev pairs = 54/96 | Critical (research validity) |
+| A2 | **Remote code execution.** `sympy.parse_expr` calls `eval()` on text from the public `/score` endpoint. Comments claimed "no eval". `().__class__.__name__` evaluates. | `parse_expr("().__class__.__name__") → 'tuple'` | Critical (security) |
+| A3 | **Unbounded compute.** No input-size limits or timeouts; `9**9**9` or a hard `simplify`/`limit` call can hang a worker indefinitely. | code review | High |
+| A4 | **Step checker passes wrong steps.** Equivalence falls back to 10 fixed sample points; `2x = 12 → x = 8` is judged consistent. | `check_step_consistency("2x = 12 -> x = 8") → (1, ...)` | High |
+| A5 | **Only the variable `x` is supported.** `Solve for y: 3y+2=11`, answer `y = 4` (wrong) → risk 0.20, *allow*. | probe | High |
+| A6 | **Missing roots undetected.** `x²−5x+6=0`, answer `x = 2` → *allow*. | probe | High |
+| A7 | **Natural-language calculus unparsed.** "Find the derivative of x^3" → correct and wrong answers get the same 0.55. | probe | High |
+| A8 | **Prose/LaTeX steps ignored.** "Subtract 4: 2x = 6. Divide by 2: x = 4." → step check never runs; `\boxed{}` / `\frac` unsupported. | probe | Medium |
+| A9 | **Double-counted student level.** Level adjusts the risk *and* the thresholds, so risk isn't a probability of anything. | `scoring.py`, `decision.py` | Medium |
+| A10 | **Fabricated uncertainty in the UI.** The "±2% confidence band" is a constant, not a model output. Frontend thresholds don't match per-level policy. | `ResultCard.jsx` | Medium |
+| A11 | **Tests mutate real data.** Running `pytest` appends to `backend/data/feedback.jsonl`. | `git status` after tests | Medium |
+| A12 | **Pickled model artifacts** (unsafe to load from untrusted sources, sklearn-version-locked, git-ignored → fresh clones run heuristic-only). | `model_store.py` | Medium |
+| A13 | No CI, no lint, no pinned tooling, duplicate dataset/generator at repo root, Python 3.9 system interpreter vs "3.10+" docs, `allow_origins=*` with credentials. | repo | Low |
+
+## Guiding principles
+
+1. **Honest numbers over pretty numbers.** Every metric is reported on problem-disjoint splits
+   with confidence intervals, and the before/after comparison runs on the same benchmark.
+2. **Symbolic evidence first, statistics second.** When SymPy can *prove* an answer wrong, say so and
+   show the proof (expected vs. observed, failing step). The ML model handles only what proofs can't.
+3. **Safe by construction.** Untrusted math text never reaches `eval` unvalidated; all symbolic
+   work is size-bounded and time-boxed.
+4. **Explanations a teacher can act on.** Localize the first bad step and offer a verified correction.
+
+---
+
+## Phase 0: Foundation and hygiene
+- [x] Python 3.12 venv; `pyproject.toml` with ruff + pytest config; split runtime/dev requirements
+- [x] Tests isolated from real data (feedback path configurable via `HG_FEEDBACK_PATH`, tmp in tests)
+- [x] Remove root-level duplicates; move screenshots into `docs/assets/`
+- [x] Central settings module (env-driven: CORS origins, limits, timeouts, paths)
+
+## Phase 1: Safe, general symbolic core (fixes A2, A3, A5, A8)
+- [x] `symbolic/normalize.py`: Unicode (`−×÷²√·`), LaTeX (`\frac`, `\sqrt`, `\cdot`, `\boxed`, `\left(`, `$…$`), Markdown
+- [x] `symbolic/parser.py`: whitelist-validated parsing (identifiers, characters, length, exponent
+      size, node count) with a restricted namespace; raises `MathParseError` instead of evaluating code
+- [x] `symbolic/equivalence.py`: equivalence by randomized numeric testing + symbolic fallback;
+      solution-set equality for equations
+- [x] `symbolic/extract.py`: step segmentation (arrows, newlines, sentences, "so/therefore"),
+      final-answer extraction (`\boxed`, "answer is", `x = …`, multiple roots, `±`), variable detection
+
+## Phase 2: Verifiers 2.0 (fixes A4, A5, A6, A7)
+- [x] Structured `Check` results: `pass | fail | inconclusive`, expected vs. observed, step index
+- [x] Equation verifier: solves the question (linear, quadratic, rational, 2×2 systems; any variable),
+      compares full solution sets → detects wrong, missing, and extraneous roots; emits a correction
+- [x] Step verifier: solution-set-preserving step check (fixes A4), expression-chain check, and
+      pure-arithmetic claim check (`5·4 = 24`); localizes the *first* invalid step
+- [x] Calculus verifier: natural language + `d/dx` + LaTeX `\int`/`\lim`; derivatives, indefinite
+      (up to a constant) and definite integrals, limits (incl. ±∞, DNE); emits the correct result
+- [x] Expression-evaluation verifier ("Evaluate 3(4−7)+2")
+
+## Phase 3: Principled scoring, policy and API (fixes A3, A9, A12)
+- [x] Analysis pipeline → `verdict` (`correct | incorrect | unverified`) + evidence
+- [x] Risk = calibrated P(hallucination), *level-independent*; evidence bounds the ML score
+      (proven wrong ⇒ floor; fully verified ⇒ ceiling). Student level affects policy thresholds only
+- [x] Model shipped as **portable JSON** (logistic regression + isotonic calibration), no pickles;
+      per-feature contributions returned for explainability; model metadata (version, data hash, metrics)
+- [x] API v1: `/v1/score`, `/v1/score/batch`, `/v1/feedback`, `/v1/meta`, `/health`; legacy routes kept
+- [x] Input limits, time-boxed verification in a worker-process pool (hung SymPy work is killed)
+- [x] Request IDs, timing, structured errors, restricted CORS
+
+## Phase 4: Benchmark and evaluation (fixes A1)
+- [x] Procedural benchmark generator: 9 problem families, realistic misconception-based error
+      injectors that propagate errors consistently through later steps, 6 surface styles (arrow chains,
+      prose, numbered, LaTeX, terse, chatty-LLM markdown); hedging added to correct *and* wrong answers
+      so hedge words aren't a label shortcut
+- [x] Problem-disjoint train/dev/test splits + **OOD test** (held-out problem families and a held-out style)
+- [x] Hand-authored challenge set in realistic LLM-tutor voice
+- [x] Baselines on identical data: v0.2 system (run from its git commit), text-only ML,
+      verifiers-only, full hybrid
+- [x] Metrics: AUROC, AUPRC, catch rate (recall), **false-block rate** on correct answers, ECE, Brier,
+      decisive-verdict coverage, per-family/per-error recall, bootstrap 95% CIs, latency p50/p95
+- [x] Auto-generated `docs/results.md`
+
+## Phase 5: Product-quality frontend (fixes A10)
+- [x] Verdict banner, real risk gauge (no fabricated band), evidence checklist, step trace with
+      the failing step highlighted, verified-correction panel, feature-contribution chart
+- [x] Example gallery, level-aware thresholds from `/v1/meta`, history persisted locally, CSV/JSON export
+- [x] Batch mode (paste/upload JSONL or CSV → table → export)
+- [x] `VITE_API_BASE` config, accessibility pass (labels, `aria-live`, keyboard)
+
+## Phase 6: Shipping (fixes A13)
+- [x] GitHub Actions CI: ruff, pytest (with coverage), benchmark regression gate, frontend lint + build,
+      Docker build + smoke test (`.github/workflows/ci.yml`; first run pending)
+- [x] Multi-stage Docker images + `docker-compose.yml` (API + static web; not yet built locally)
+- [x] Makefile overhaul (`setup`, `lint`, `test`, `benchmark`, `train`, `evaluate`, `report`, `up`)
+- [x] README rewrite with honest results; updated model card, datasheet, architecture, technical report
+
+## Next
+
+- Teacher-labelled sample of real tutor outputs (a few hundred answers from the tutor model actually
+  deployed) as the first non-synthetic test set; the feedback endpoint and `make retrain` collect it
+- Inequalities (interval solution sets) and trigonometric equations (periodic solution sets)
+- Word problems via LLM *formalization* (problem → equations) checked by the existing verifiers, so the
+  LLM translates but never judges
+
+## Later (out of scope for this pass)
+- Real LLM outputs at scale (GSM8K / MATH subsets) labelled by humans; inter-annotator agreement
+- LLM-as-judge baseline and a hybrid where the judge handles problems the verifiers can't parse
+- Word problems (semantic parsing of the problem statement), inequalities, matrices, proofs
+- Teacher dashboard: aggregate error-type analytics across a class
+- Streaming verification of partial tutor output (verify step-by-step as tokens arrive)

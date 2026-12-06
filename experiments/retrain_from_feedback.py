@@ -1,159 +1,134 @@
-# experiments/retrain_from_feedback.py
-"""
-Retrains the risk model by combining original training data with
-user-submitted feedback labels (backend/data/feedback.jsonl).
+"""Fold teacher feedback (``POST /v1/feedback``) back into the risk model.
 
-Also performs uncertainty sampling: identifies predictions in the
-[UNCERTAINTY_LO, UNCERTAINTY_HI] band that benefit most from human review.
+1. Load and de-duplicate feedback (latest label per question/answer pair wins).
+2. Run the verification pipeline on it and list **disagreements**: answers the verifiers
+   called ``correct`` that a teacher labelled hallucinated, or ``incorrect`` that a teacher
+   labelled correct. Each one is either a verifier bug or a labelling error, so they are written
+   to ``experiments/results/feedback_disagreements.jsonl`` for a human to triage. They are the
+   most valuable examples the system collects.
+3. Retrain with the feedback added (weighted, with verifier dropout like the main model) and
+   write a **candidate** model. Its dev and challenge metrics are printed next to the current
+   model's; ``--promote`` replaces the deployed model only when the candidate is no worse.
 
-Run: python experiments/retrain_from_feedback.py
+Run: ``python -m experiments.retrain_from_feedback [--feedback PATH] [--promote]``
 """
-import sys
+
+from __future__ import annotations
+
+import argparse
+import json
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT))
-
-import json
 import numpy as np
-import joblib
-from collections import Counter
 
-from sklearn.model_selection import StratifiedKFold, cross_val_score
-from sklearn.linear_model import LogisticRegression
-from sklearn.calibration import CalibratedClassifierCV
-from sklearn.feature_extraction import DictVectorizer
-from sklearn.metrics import roc_auc_score, f1_score
+from backend.app.core.config import get_settings
+from backend.app.core.risk_model import RiskModel
+from backend.app.core.runner import AnalysisRunner
+from backend.app.core.scoring import score_parts
+from experiments.featurize import featurize
+from experiments.train import MODEL_PATH, RESULTS_DIR, metrics, train
 
-from backend.app.core.scoring import build_features
-
-TRAIN_PATH = Path("backend/app/data/train.jsonl")
-FEEDBACK_PATH = Path("backend/data/feedback.jsonl")
-MODEL_DIR = Path("backend/models")
-RESULTS_DIR = Path("experiments/results")
-RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-MODEL_DIR.mkdir(parents=True, exist_ok=True)
-
-STRING_FIELDS = {"eq_note", "step_note", "calc_note", "calc_kind"}
-UNCERTAINTY_LO = 0.40
-UNCERTAINTY_HI = 0.60
+CANDIDATE_PATH = MODEL_PATH.with_name("risk_model.candidate.json")
 
 
-def load_jsonl(path: Path):
+def load_feedback(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    rows = []
-    with path.open("r", encoding="utf-8") as f:
+    latest: dict[tuple[str, str], dict] = {}
+    with path.open(encoding="utf-8") as f:
         for line in f:
-            line = line.strip()
-            if line:
-                rows.append(json.loads(line))
-    return rows
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+                key = (rec["question"].strip(), rec["model_answer"].strip())
+                int(rec["user_label_hallucinated"])
+            except (json.JSONDecodeError, KeyError, ValueError, AttributeError):
+                continue
+            latest[key] = rec
+    return list(latest.values())
 
 
-def feedback_to_example(fb: dict):
-    """Convert a feedback record to a training example. Returns None if malformed."""
-    required = ("question", "model_answer", "user_label_hallucinated")
-    if not all(k in fb for k in required):
-        return None
-    return {
-        "question": fb["question"],
-        "model_answer": fb["model_answer"],
-        "label_hallucinated": int(fb["user_label_hallucinated"]),
-        "student_level": fb.get("student_level"),
-        "error_type": "feedback",
-        "severity": 1,
-    }
+def featurize_feedback(rows: list[dict]) -> list[dict]:
+    runner = AnalysisRunner("process", workers=4, timeout_s=10.0)
+    runner.start()
+    try:
+        analyses = runner.run_many([(r["question"], r["model_answer"]) for r in rows])
+    finally:
+        runner.shutdown()
+    return [
+        {
+            "id": r.get("id", f"feedback-{i}"),
+            "label": int(r["user_label_hallucinated"]),
+            "verdict": a.verdict,
+            "features": a.features,
+            "question": r["question"],
+            "model_answer": r["model_answer"],
+            "notes": r.get("notes"),
+            "messages": [c.message for c in a.checks if c.status in ("fail", "warn")][:3],
+        }
+        for i, (r, a) in enumerate(zip(rows, analyses, strict=True))
+    ]
 
 
-def featurize(rows):
-    X_dict, y = [], []
-    for r in rows:
-        feats = build_features(
-            r["question"], r["model_answer"],
-            student_level=r.get("student_level"),
-        )
-        feats = {k: v for k, v in feats.items() if k not in STRING_FIELDS}
-        X_dict.append(feats)
-        y.append(int(r["label_hallucinated"]))
-    return X_dict, np.array(y)
+def disagreements(records: list[dict]) -> list[dict]:
+    return [
+        r
+        for r in records
+        if (r["verdict"] == "correct" and r["label"] == 1) or (r["verdict"] in ("incorrect", "flawed_reasoning") and r["label"] == 0)
+    ]
 
 
-def main():
-    train_rows = load_jsonl(TRAIN_PATH)
-    print(f"Base training examples: {len(train_rows)}")
+def evaluate_model(model: RiskModel, split: str) -> dict:
+    recs = featurize(split)
+    y = np.asarray([r["label"] for r in recs])
+    p = np.asarray([score_parts(r["verdict"], r["features"], model).risk for r in recs])
+    return metrics(y, p)
 
-    fb_raw = load_jsonl(FEEDBACK_PATH)
-    fb_examples = [ex for fb in fb_raw if (ex := feedback_to_example(fb)) is not None]
-    print(f"Feedback examples (valid): {len(fb_examples)}")
 
-    all_rows = train_rows + fb_examples
-    print(f"Combined: {len(all_rows)} examples")
-    print("Class dist:", Counter(r["label_hallucinated"] for r in all_rows))
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--feedback", type=Path, default=get_settings().feedback_path)
+    parser.add_argument("--weight", type=float, default=3.0, help="sample weight of a feedback label vs. a synthetic one")
+    parser.add_argument("--promote", action="store_true", help="replace the deployed model if the candidate is no worse")
+    args = parser.parse_args()
 
-    if len(all_rows) < 20:
-        print("Not enough data to retrain. Collect more feedback first.")
+    rows = load_feedback(args.feedback)
+    print(f"{len(rows)} unique feedback labels in {args.feedback}")
+    if not rows:
+        print("Nothing to do. Collect labels with POST /v1/feedback (the UI's 'Was this right?' buttons).")
         return
+    records = featurize_feedback(rows)
+    disputed = disagreements(records)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out = RESULTS_DIR / "feedback_disagreements.jsonl"
+    with out.open("w", encoding="utf-8") as f:
+        for r in disputed:
+            f.write(json.dumps({k: r[k] for k in ("id", "label", "verdict", "question", "model_answer", "notes", "messages")}) + "\n")
+    print(f"{len(disputed)} verifier/teacher disagreements -> {out} (triage these: verifier bug or label error?)")
 
-    X_dict, y = featurize(all_rows)
-    vec = DictVectorizer(sparse=True)
-    X = vec.fit_transform(X_dict)
-
-    clf_base = LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42)
-    clf = CalibratedClassifierCV(clf_base, method="isotonic", cv=3)
-
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
-    auroc_cv = cross_val_score(clf, X, y, cv=cv, scoring="roc_auc", n_jobs=-1)
-    f1_cv = cross_val_score(clf, X, y, cv=cv, scoring="f1", n_jobs=-1)
-    print(f"\n5-Fold CV  AUROC: {auroc_cv.mean():.3f} ± {auroc_cv.std():.3f}")
-    print(f"5-Fold CV  F1:    {f1_cv.mean():.3f} ± {f1_cv.std():.3f}")
-
-    clf.fit(X, y)
-    probs = clf.predict_proba(X)[:, 1]
-
-    # --- Uncertainty sampling ---
-    uncertain_mask = (probs >= UNCERTAINTY_LO) & (probs <= UNCERTAINTY_HI)
-    print(
-        f"\nUncertainty band [{UNCERTAINTY_LO}, {UNCERTAINTY_HI}]: "
-        f"{uncertain_mask.sum()} examples flagged for human review"
-    )
-
-    uncertain_examples = []
-    for i, (row, p) in enumerate(zip(all_rows, probs)):
-        if uncertain_mask[i]:
-            uncertain_examples.append({
-                "question": row["question"],
-                "model_answer": row["model_answer"],
-                "risk_score": round(float(p), 4),
-                "source": "feedback" if i >= len(train_rows) else "train",
-                "true_label": int(y[i]),
-            })
-
-    if uncertain_examples:
-        upath = RESULTS_DIR / "uncertain_samples.json"
-        with upath.open("w") as f:
-            json.dump(uncertain_examples, f, indent=2)
-        print(f"Uncertainty samples -> {upath}")
-
-    # Save updated model
-    joblib.dump(clf, MODEL_DIR / "risk_model.joblib")
-    joblib.dump(vec, MODEL_DIR / "vectorizer.joblib")
-    print("\nUpdated models saved -> backend/models/")
-
-    results = {
-        "n_train_base": len(train_rows),
-        "n_feedback": len(fb_examples),
-        "n_total": len(all_rows),
-        "cv_auroc_mean": float(auroc_cv.mean()),
-        "cv_auroc_std": float(auroc_cv.std()),
-        "cv_f1_mean": float(f1_cv.mean()),
-        "cv_f1_std": float(f1_cv.std()),
-        "n_uncertain": int(uncertain_mask.sum()),
-    }
-    rpath = RESULTS_DIR / "retrain_results.json"
-    with rpath.open("w") as f:
-        json.dump(results, f, indent=2)
-    print(f"Results -> {rpath}")
+    # Disputed records are excluded from training until triaged: a verifier bug should be fixed
+    # in the verifier, not papered over by the model.
+    usable = [r for r in records if r not in disputed]
+    spec = train(extra=usable, extra_weight=args.weight)
+    CANDIDATE_PATH.write_text(json.dumps(spec, indent=1) + "\n", encoding="utf-8")
+    candidate = RiskModel(spec)
+    current = RiskModel.load(MODEL_PATH)
+    print(f"candidate -> {CANDIDATE_PATH}")
+    print(f"{'split':10s} {'current AUROC':>14s} {'candidate AUROC':>16s} {'current Brier':>14s} {'candidate Brier':>16s}")
+    no_worse = True
+    for split in ("dev", "challenge"):
+        mc = evaluate_model(current, split) if current else {}
+        mn = evaluate_model(candidate, split)
+        print(f"{split:10s} {mc.get('auroc', float('nan')):14.4f} {mn.get('auroc', float('nan')):16.4f} {mc.get('brier', float('nan')):14.4f} {mn.get('brier', float('nan')):16.4f}")
+        if current and (mn["auroc"] < mc["auroc"] - 0.005 or mn["brier"] > mc["brier"] + 0.005):
+            no_worse = False
+    if args.promote:
+        if no_worse:
+            MODEL_PATH.write_text(CANDIDATE_PATH.read_text(), encoding="utf-8")
+            print(f"promoted -> {MODEL_PATH}")
+        else:
+            print("not promoted: the candidate is worse than the deployed model on dev or challenge")
 
 
 if __name__ == "__main__":

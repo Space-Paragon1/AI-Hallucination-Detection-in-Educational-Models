@@ -1,154 +1,83 @@
-# Experiments
+# Reproducing the results
 
-## Reproducible Pipeline
+Everything in [results.md](results.md) is produced by the scripts in `experiments/`. Run them in
+order with `make reproduce`, or step by step:
 
-Run the full pipeline with a single command:
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate HG-Bench | `make benchmark` | `data/benchmark/*.jsonl`, `manifest.json` (counts, hashes, leakage audit) |
+| 2. Verify every answer | `make featurize` | `experiments/cache/<split>.<code-hash>.jsonl` |
+| 3. Rebuild v0.2 | `make baseline` | `experiments/cache/legacy_v02/` (v0.2 code, its trained model, its scores) |
+| 4. Train and calibrate | `make train` | `backend/models/risk_model.json`, `experiments/results/train_results.json` |
+| 5. Evaluate | `make evaluate` | `experiments/results/metrics.json`, `experiments/results/predictions/` |
+| 6. Report | `make report` | `docs/results.md`, `docs/assets/results-*.png` |
 
-```bash
-bash experiments/run_all.sh
-```
+Total time on a laptop (8 cores) is about two minutes, most of it the v0.2 baseline training on first run.
 
-This runs four steps in sequence:
-1. `merge_datasets.py` — combine and split all data
-2. `train.py` — 5-fold CV + model comparison + save best model
-3. `eval.py` — dev set evaluation with full breakdowns
-4. `ablation.py` — feature importance analysis
+## Determinism
 
-All results are saved to `experiments/results/`.
+- The benchmark generator is seeded (`--seed 2026`); `tests/test_benchmark.py` checks that two runs
+  produce identical data, and the manifest records a SHA-256 per split.
+- Verification results are cached under a hash of the verifier source code
+  (`backend/app/symbolic`, `verifiers`, `features`, `core/analysis.py`), so a code change invalidates the
+  cache automatically, and an unchanged tree never recomputes.
+- Training uses fixed seeds. Logistic regression and isotonic regression are deterministic.
+- Bootstrap intervals use a fixed generator seed.
+- The exact package versions used for the published results are in `requirements-lock.txt`.
 
----
+## The v0.2 baseline
 
-## Step 1: Dataset Merging
+`experiments/baselines/legacy_v02.py` runs `git archive 7bc0add` into the cache, then runs v0.2's own
+`merge_datasets.py` and `train.py` (as its `run_all.sh` did), and scores our splits with v0.2's `/score`
+logic, `max(ML risk, heuristic risk)`, **in a separate Python process** that imports nothing from v1.
+v0.2's parser evaluates input with `eval`. That is acceptable only because the inputs are our own
+benchmark files. Each example runs under a 5-second alarm because v0.2 had no timeouts.
 
-```bash
-python experiments/merge_datasets.py
-```
+All systems, v0.2 included, are scored with the same v1 policy thresholds, so differences come from the
+risk scores alone.
 
-Merges `calc_all.jsonl` (180) + `algebra_hallucination_dataset.jsonl` (300) → 480 examples.
-Applies stratified 80/20 split (seed=42).
+## Systems and ablations
 
-Outputs:
-- `backend/app/data/train.jsonl`
-- `backend/app/data/dev.jsonl`
+| System | What it is | Question it answers |
+|---|---|---|
+| `legacy_v02` | the previous system | how much did v1 improve? |
+| `text_only` | calibrated logistic regression on the 9 surface features | can tone or format alone detect errors? |
+| `final_answer_only` | verdict from the final-answer check only | what does step checking add? |
+| `verifiers_only` | v1 verdicts mapped to fixed priors, no learned model | what does the model add? |
+| `model_only` | calibrated model without evidence bounds | what do the bounds add? |
+| `hybrid` | v1 as deployed | |
 
----
+## Metrics
 
-## Step 2: Model Training
+- **AUROC / AUPRC**: ranking quality, threshold-free.
+- **Blocked (catch rate)**: share of hallucinated answers with risk ≥ the level's block threshold.
+- **Falsely blocked**: share of *correct* answers with risk ≥ the block threshold. This is the cost a
+  student or teacher actually pays.
+- **Flagged**: the same, at the review threshold.
+- **ECE** (10 equal-width bins) and **Brier**: calibration.
+- **95% CIs**: 1,000 bootstrap resamples of whole problems (each problem contributes about 4 answers,
+  so resampling answers would understate the uncertainty).
+- **Coverage**: share of answers for which the verifiers reached a decision.
+- **Latency**: `POST /v1/score` end to end through the real app in process mode, 300 sequential requests.
 
-```bash
-python experiments/train.py
-```
+## Protocol and what was frozen
 
-Trains three candidate models under 5-fold stratified cross-validation:
+Verifier development and error analysis used `train`, `dev` and `dev_ood` only. The held-out splits were
+evaluated once, and that run is kept as `experiments/results/metrics_frozen_v1.0.0.json` (with its
+predictions). It is the source of every headline number. The errors it revealed were fixed afterwards,
+and `metrics.json` (current code) is reported separately and labelled as not held-out.
 
-| Model | Description |
-|-------|-------------|
-| `LogisticRegression` | LR + isotonic calibration (CalibratedClassifierCV) |
-| `RandomForest` | 200 trees, balanced class weights |
-| `GradientBoosting` | 200 estimators, lr=0.05, depth=3 |
-
-Best model (by CV AUROC) is retrained on the full train set and saved to `backend/models/`.
-
-Results saved to: `experiments/results/train_results.json`
-
----
-
-## Step 3: Evaluation
-
-```bash
-python experiments/eval.py
-```
-
-Evaluates the saved model on `dev.jsonl`.
-
-### Metrics
-
-| Metric | Description |
-|--------|-------------|
-| AUROC | Area under ROC curve (primary metric) |
-| F1 | Harmonic mean of precision/recall at threshold=0.5 |
-| Precision | Fraction of flagged answers that are truly hallucinated |
-| Recall | Fraction of hallucinations successfully caught |
-| Calibration | 10-bin reliability diagram (avg predicted prob vs empirical rate) |
-
-### Breakdowns
-
-- **By domain**: Algebra vs Calculus
-- **By error type**: none / arithmetic / reasoning_gap
-- **By severity**: 0 (correct) → 3 (severe hallucination)
-
-Outputs:
-- `experiments/results/eval_results.json`
-- `experiments/results/predictions.csv`
-
----
-
-## Step 4: Ablation Study
+## Feedback loop
 
 ```bash
-python experiments/ablation.py
+make retrain               # candidate model from backend/data/feedback.jsonl
+make retrain PROMOTE=1     # deploy it if it is no worse on dev and challenge
 ```
 
-Measures the contribution of each verifier feature group by training without it.
-
-| Configuration | Dropped Features |
-|---------------|-----------------|
-| FULL | None |
-| NO_STEP | `step_consistent` |
-| NO_VERIFIERS | `step_consistent`, `eq_plug_ok` |
-| NO_CALC | `calc_verified` |
-| TEXT_ONLY | All verifier features |
-
-Reports CV AUROC and dev metrics for each configuration.
-Output: `experiments/results/ablation_results.json`
-
----
-
-## Step 5: Feedback-Driven Retraining (Active Learning)
-
-```bash
-python experiments/retrain_from_feedback.py
-```
-
-Combines `train.jsonl` with user-collected `backend/data/feedback.jsonl` and retrains.
-
-Also runs **uncertainty sampling**: identifies predictions in [0.40, 0.60] that
-benefit most from human labeling, saving them to `experiments/results/uncertain_samples.json`.
-
----
-
-## Feature Description
-
-| Feature | Type | Source |
-|---------|------|--------|
-| `hedge_count` | int | Count of hedging words in answer |
-| `confident_count` | int | Count of confident assertions |
-| `has_steps` | binary | Answer contains `->`, `\n`, or `=` |
-| `step_count` | int | Number of distinct step segments |
-| `num_count_q` | int | Numeric values in question |
-| `num_count_a` | int | Numeric values in answer |
-| `final_found` | binary | Final numeric answer detected |
-| `final_val` | float | Numeric value of claimed answer |
-| `new_final` | binary | Final answer not in question numbers |
-| `sign_error_hint` | binary | Final = negative of a question number |
-| `answer_len` | int | Character length of answer |
-| `is_calc_prompt` | binary | Question contains calculus keywords |
-| `student_level_enc` | int | Ordinal level (-1=unknown, 0–3) |
-| `eq_plug_ok` | binary | Algebra equation plug-in passed |
-| `step_consistent` | binary | All step transitions are equivalent |
-| `calc_verified` | binary | Calculus answer symbolically verified |
-
----
-
-## Results Directory
-
-After running the full pipeline:
-
-```
-experiments/results/
-├── train_results.json      # CV scores, best model name
-├── eval_results.json       # Full dev metrics + breakdowns
-├── predictions.csv         # Per-example predictions
-├── ablation_results.json   # Per-configuration metrics
-└── uncertain_samples.json  # Uncertainty sampling outputs (after feedback)
-```
+`experiments/retrain_from_feedback.py`:
+1. deduplicates labels, keeping the latest per (question, answer);
+2. re-verifies them and writes **disagreements** between teacher labels and verifier verdicts to
+   `experiments/results/feedback_disagreements.jsonl`. Each one is either a verifier bug or a label error,
+   and needs a person to decide. These records are held out of training until triaged;
+3. trains with the remaining labels (weight 3 versus synthetic examples) and compares the candidate with
+   the deployed model before any promotion.

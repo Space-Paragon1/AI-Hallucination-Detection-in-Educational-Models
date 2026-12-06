@@ -1,0 +1,361 @@
+"""Understand the *question*: what kind of problem is it, and what is the ground truth?
+
+Supported problem kinds
+-----------------------
+``equation``           one equation in one unknown (linear, quadratic, rational, ...), any letter
+``system``             n equations in n unknowns
+``derivative``         d/dx, "derivative of", "differentiate", f'(x), higher order, at a point
+``integral``           indefinite integrals (∫ ... dx, "integral of", "antiderivative")
+``definite_integral``  ∫_a^b, "from a to b"
+``limit``              lim_{x->a}, "limit of ... as x approaches a", one-sided, at ±∞
+``evaluate``           numeric expressions ("Evaluate 3(4-7)+2")
+``simplify``           algebraic expressions to simplify / expand / factor
+``unknown``            anything else (word problems, proofs, inequalities, ...)
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from functools import lru_cache
+
+import sympy as sp
+
+from backend.app.symbolic.extract import extract_math_spans
+from backend.app.symbolic.normalize import normalize_text
+from backend.app.symbolic.parser import MathParseError, parse_math, parse_relation
+
+CALCULUS_KINDS = {"derivative", "integral", "definite_integral", "limit"}
+ALGEBRA_KINDS = {"equation", "system", "simplify"}
+
+
+@dataclass(frozen=True)
+class Problem:
+    kind: str
+    raw: str = ""
+    variable: sp.Symbol | None = None
+    variables: tuple[sp.Symbol, ...] = ()
+    equations: tuple[tuple[sp.Expr, sp.Expr], ...] = ()
+    expr: sp.Expr | None = None
+    order: int = 1
+    at_point: sp.Expr | None = None
+    bounds: tuple[sp.Expr, sp.Expr] | None = None
+    point: sp.Expr | None = None
+    direction: str = "+-"
+    note: str = ""
+    goal: str = ""  # for expressions: evaluate | simplify | expand | factor
+    letters: frozenset[str] = field(default_factory=frozenset)
+
+    @property
+    def domain(self) -> str:
+        if self.kind in CALCULUS_KINDS:
+            return "calculus"
+        if self.kind in ALGEBRA_KINDS:
+            return "algebra"
+        if self.kind == "evaluate":
+            return "arithmetic"
+        return "unknown"
+
+    def describe(self) -> str:
+        if self.kind == "equation":
+            lhs, rhs = self.equations[0]
+            return f"Solve {sp.sstr(lhs)} = {sp.sstr(rhs)} for {self.variable}"
+        if self.kind == "system":
+            return f"Solve a system of {len(self.equations)} equations"
+        if self.expr is not None:
+            return f"{self.kind.replace('_', ' ').capitalize()} of {sp.sstr(self.expr)}"
+        return self.kind
+
+
+_WRT = r"(?:\s+(?:with\s+respect\s+to|w\.?r\.?t\.?)\s+(?P<v>[a-z]))?"
+_TRAILING_PROSE = re.compile(
+    r"\s*(?:[?.!]|,?\s+(?:and|then|please|show|explain|giving|using|by|for\s+all|where)\b.*)$", re.I
+)
+
+
+def _clean_expr_text(text: str) -> str:
+    text = text.strip()
+    text = _TRAILING_PROSE.sub("", text).strip().rstrip(".,;:?!")
+    # f(x) = ..., y = ...  -> right-hand side
+    m = re.match(r"^(?:[a-zA-Z]\s*\(\s*[a-z]\s*\)|y)\s*=\s*(.+)$", text)
+    if m:
+        text = m.group(1).strip()
+    # Strip one layer of wrapping brackets: (expr) / [expr]
+    if text[:1] in "([" and _wrapped(text):
+        text = text[1:-1].strip()
+    return text
+
+
+def _wrapped(text: str) -> bool:
+    depth = 0
+    for i, ch in enumerate(text):
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+            if depth == 0 and i != len(text) - 1:
+                return False
+    return depth == 0
+
+
+def _symbol_for(expr: sp.Expr, preferred: str | None) -> sp.Symbol | None:
+    if preferred:
+        return sp.Symbol(preferred)
+    syms = sorted(expr.free_symbols, key=lambda s: s.name)
+    if len(syms) == 1:
+        return syms[0]
+    for name in ("x", "t", "u", "y"):
+        if sp.Symbol(name) in expr.free_symbols:
+            return sp.Symbol(name)
+    return sp.Symbol("x") if not syms else None
+
+
+def _parse_point(text: str) -> tuple[sp.Expr, str]:
+    text = text.strip().rstrip(".,;:?!)}")
+    direction = "+-"
+    m = re.match(r"^(.*?)\s*\^?\s*\(?\s*([+-])\s*\)?$", text)
+    if m and m.group(1) and not re.fullmatch(r"[+-]?\s*oo", text.replace(" ", "")):
+        text, direction = m.group(1), m.group(2)
+    return parse_math(text), direction
+
+
+def _definition_expr(q: str) -> tuple[str, str | None] | None:
+    """``f(x) = <expr>`` or ``y = <expr>`` defined somewhere in the question."""
+    m = re.search(
+        r"\b(?:[fghyFGH])\s*\(\s*(?P<v>[a-z])\s*\)\s*=\s*(?P<e>.+?)(?:[,;]|\.\s|\.$|\?|\s+(?:find|what|compute|determine|evaluate)\b|$)",
+        q,
+        re.I,
+    )
+    if m:
+        return m.group("e"), m.group("v")
+    m = re.search(r"\by\s*=\s*(?P<e>.+?)(?:[,;]|\.\s|\.$|\?|\s+(?:find|what|compute)\b|$)", q, re.I)
+    if m:
+        return m.group("e"), None
+    return None
+
+
+def _parse_derivative(q: str) -> Problem | None:
+    ql = q.lower()
+    if not re.search(r"derivative|differentiate|d\s*\^?\(?\d?\)?\s*/\s*d\s*[a-z]|f\s*'+\s*\(|y\s*'|\bdy\s*/\s*dx", ql):
+        return None
+    order = 1
+    if re.search(r"second\s+derivative|d\s*\^\s*\(?2\)?\s*/|f\s*''\s*\(|y\s*''", ql):
+        order = 2
+    elif re.search(r"third\s+derivative|d\s*\^\s*\(?3\)?\s*/|f\s*'''\s*\(", ql):
+        order = 3
+
+    expr_text, var = None, None
+    m = re.search(r"d\s*(?:\^\s*\(?\d\)?)?\s*/\s*d\s*(?P<v>[a-z])\s*(?:\^\s*\(?\d\)?)?\s*(?P<e>.+)$", q, re.I)
+    if m and m.group("e").strip() and not re.match(r"^\s*(?:if|when|for|of)\b", m.group("e"), re.I):
+        expr_text, var = m.group("e"), m.group("v")
+    if expr_text is None:
+        m = re.search(r"(?:derivative|differentiate)\s*(?:of)?\s*:?\s*(?P<e>.+?)" + _WRT + r"\s*[?.]?$", q, re.I)
+        if m:
+            expr_text, var = m.group("e"), m.group("v")
+    if expr_text is not None:
+        cleaned = _clean_expr_text(expr_text)
+        # "derivative of f(x) if f(x) = ..."  -> use the definition
+        if re.fullmatch(r"[a-zA-Z]\s*\(\s*[a-z]\s*\)|y", cleaned) or re.search(r"\b(?:if|when|where)\b", cleaned):
+            definition = _definition_expr(q)
+            if definition:
+                expr_text, var = definition[0], var or definition[1]
+                cleaned = _clean_expr_text(expr_text)
+        expr_text = cleaned
+    else:
+        definition = _definition_expr(q)
+        if not definition:
+            return Problem("unknown", raw=q, note="derivative without a parseable expression")
+        expr_text, var = _clean_expr_text(definition[0]), definition[1]
+
+    at_point = None
+    mp = re.search(r"\s+at\s+[a-z]\s*=\s*(?P<p>[^\s,?]+)\s*$", expr_text)
+    if mp:
+        expr_text = expr_text[: mp.start()]
+    mp2 = re.search(r"\bat\s+[a-z]\s*=\s*(?P<p>-?[\w./()]+)", q) or re.search(
+        r"\b[fgh]\s*'+\s*\(\s*(?P<p>-?[\d./]+)\s*\)", q
+    )
+    try:
+        expr = parse_math(expr_text, {var} if var else set())
+        if mp2:
+            at_point = parse_math(mp2.group("p"))
+    except MathParseError as exc:
+        return Problem("unknown", raw=q, note=f"derivative expression: {exc}")
+    symbol = _symbol_for(expr, var)
+    if symbol is None:
+        return Problem("unknown", raw=q, note="ambiguous differentiation variable")
+    return Problem("derivative", raw=q, variable=symbol, expr=expr, order=order, at_point=at_point)
+
+
+_BOUND = r"(?:\{(?P<{n}1>[^}]*)\}|\((?P<{n}2>[^)]*)\)|(?P<{n}3>-?[\w.]+))"
+
+
+def _bound_pattern(name: str) -> str:
+    return _BOUND.replace("{n}", name)
+
+
+def _parse_integral(q: str) -> Problem | None:
+    ql = q.lower()
+    if not re.search(r"∫|integral|integrate|antiderivative|anti-derivative", ql):
+        return None
+    bounds = None
+    rest = q
+    m = re.search(r"∫\s*_\s*" + _bound_pattern("a") + r"\s*\^\s*" + _bound_pattern("b"), q)
+    if m:
+        a = next(g for g in (m.group("a1"), m.group("a2"), m.group("a3")) if g is not None)
+        b = next(g for g in (m.group("b1"), m.group("b2"), m.group("b3")) if g is not None)
+        bounds = (a, b)
+        rest = q[m.end() :]
+    else:
+        mb = re.search(
+            r"\b(?:from|between)\s+(?:[a-z]\s*=\s*)?(?P<a>-?[\w./()]+)\s+(?:to|and)\s+(?:[a-z]\s*=\s*)?(?P<b>-?[\w./()]+)|\bon\s+\[\s*(?P<c>[^,\]]+),\s*(?P<d>[^\]]+)\]",
+            q,
+            re.I,
+        )
+        if mb:
+            bounds = (mb.group("a") or mb.group("c"), mb.group("b") or mb.group("d"))
+            rest = q[: mb.start()] + q[mb.end() :]
+        m2 = re.search(r"∫", rest)
+        if m2:
+            rest = rest[m2.end() :]
+        else:
+            m3 = re.search(r"(?:integral|integrate|antiderivative|anti-derivative)\s*(?:of)?\s*:?\s*", rest, re.I)
+            rest = rest[m3.end() :] if m3 else rest
+
+    var = None
+    md = re.search(r"\s*\bd\s*(?P<v>[a-z])\b\s*(?:[?.,]|$|\s)", rest) or re.search(r"(?<=[\w)])d(?P<v>[a-z])\s*(?:[?.,]|$)", rest)
+    if md:
+        var = md.group("v")
+        expr_text = rest[: md.start()]
+    else:
+        mw = re.search(r"\s+(?:with\s+respect\s+to|w\.?r\.?t\.?)\s+(?P<v>[a-z])", rest, re.I)
+        if mw:
+            var = mw.group("v")
+            expr_text = rest[: mw.start()]
+        else:
+            expr_text = rest
+    expr_text = _clean_expr_text(expr_text)
+    try:
+        expr = parse_math(expr_text, {var} if var else set())
+        parsed_bounds = (parse_math(bounds[0]), parse_math(bounds[1])) if bounds else None
+    except MathParseError as exc:
+        return Problem("unknown", raw=q, note=f"integral: {exc}")
+    symbol = _symbol_for(expr, var)
+    if symbol is None:
+        return Problem("unknown", raw=q, note="ambiguous integration variable")
+    if parsed_bounds:
+        return Problem("definite_integral", raw=q, variable=symbol, expr=expr, bounds=parsed_bounds)
+    return Problem("integral", raw=q, variable=symbol, expr=expr)
+
+
+def _parse_limit(q: str) -> Problem | None:
+    if not re.search(r"\blim(?:it)?(?![a-z])", q, re.I):
+        return None
+    patterns = [
+        r"lim\s*_?\s*[{(]?\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}\s]+?)\s*[})]?\s+(?P<e>.+)$",
+        r"lim\s*_?\s*\{\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}]+)\}\s*(?P<e>.+)$",
+        r"limit\s+of\s+(?P<e>.+?)\s+as\s+(?P<v>[a-z])\s+(?:->|approaches|goes\s+to|tends\s+to)\s+(?P<p>.+?)\s*[?.]?$",
+        r"limit\s+as\s+(?P<v>[a-z])\s+(?:->|approaches|goes\s+to|tends\s+to)\s+(?P<p>\S+?)\s*,?\s+of\s+(?P<e>.+)$",
+    ]
+    for pattern in patterns:
+        m = re.search(pattern, q, re.I)
+        if not m:
+            continue
+        try:
+            var = m.group("v")
+            expr = parse_math(_clean_expr_text(m.group("e")), {var})
+            point, direction = _parse_point(m.group("p"))
+        except MathParseError as exc:
+            return Problem("unknown", raw=q, note=f"limit: {exc}")
+        return Problem("limit", raw=q, variable=sp.Symbol(var), expr=expr, point=point, direction=direction)
+    return Problem("unknown", raw=q, note="limit without a parseable expression")
+
+
+def _parse_evaluate(q: str) -> Problem | None:
+    m = re.search(
+        r"^(?:please\s+)?(?P<verb>evaluate|compute|calculate|simplify|expand|factor|find\s+the\s+value\s+of|what\s+is)\s*(?:the\s+expression)?\s*:?\s*(?P<e>.+?)\s*[?.]?$",
+        q.strip(),
+        re.I,
+    )
+    if not m:
+        spans = [s for s in extract_math_spans(q) if "=" not in s and re.search(r"[-+*/^]", s)]
+        if len(spans) != 1:
+            return None
+        expr_text, verb = spans[0], "evaluate"
+    else:
+        expr_text, verb = m.group("e"), m.group("verb").lower()
+        expr_text = re.sub(r"^(?:and\s+(?:simplify|evaluate|combine\s+like\s+terms)\s*:?\s*)", "", expr_text.strip(), flags=re.I)
+        spans = [s for s in extract_math_spans(expr_text) if s]
+        if spans and " ".join(spans) != expr_text.strip().rstrip(".?"):
+            core = max(spans, key=len)
+            prose = re.sub(r"\s+", " ", expr_text.replace(core, " ")).strip(" .?:")
+            # "What is the area of a circle with radius 3?" is a word problem, not an expression.
+            if len(prose.split()) > 3 or not re.search(r"[-+*/^()]|sqrt|sin|cos|tan|ln|log|exp", core):
+                return None
+            expr_text = core
+    if "=" in expr_text:
+        return None
+    try:
+        expr = parse_math(_clean_expr_text(expr_text))
+    except MathParseError:
+        return None
+    goal = verb if verb in ("expand", "factor") else "simplify"
+    if expr.free_symbols:
+        return Problem("simplify", raw=q, expr=expr, variables=tuple(sorted(expr.free_symbols, key=lambda s: s.name)), goal=goal)
+    return Problem("evaluate", raw=q, expr=expr, goal="evaluate")
+
+
+def _parse_equations(q: str) -> Problem | None:
+    if "=" not in q:
+        return None
+    explicit = re.search(r"\b(?:for|find|solve\s+for)\s+(?P<v>[a-z])\b(?!\s*=)", q, re.I)
+    var_name = explicit.group("v") if explicit else None
+    body = q.split(":", 1)[1] if q.count(":") == 1 and "=" in q.split(":", 1)[1] else q
+    spans = [s for s in extract_math_spans(body) if re.search(r"(?<![<>!])=(?!=)", s)]
+    if not spans:
+        return None
+    letters = {var_name} if var_name else set()
+    equations = []
+    for span in spans:
+        sides = re.split(r"(?<![<>!=])=(?!=)", span)
+        if len(sides) < 2:
+            continue
+        try:
+            equations.append(parse_relation(f"{sides[0]} = {sides[-1]}", letters))
+        except MathParseError as exc:
+            return Problem("unknown", raw=q, note=f"equation: {exc}")
+    if not equations:
+        return None
+    symbols = set()
+    for lhs, rhs in equations:
+        symbols |= (lhs - rhs).free_symbols
+    symbols_sorted = tuple(sorted(symbols, key=lambda s: s.name))
+    if len(equations) == 1:
+        if var_name:
+            var = sp.Symbol(var_name)
+            if symbols - {var}:
+                return Problem("unknown", raw=q, note="literal equation with several letters")
+        elif len(symbols) == 1:
+            var = next(iter(symbols))
+        else:
+            return Problem("unknown", raw=q, note="equation with no single unknown")
+        return Problem("equation", raw=q, variable=var, variables=(var,), equations=tuple(equations))
+    if len(symbols_sorted) == len(equations) <= 4:
+        return Problem("system", raw=q, variables=symbols_sorted, equations=tuple(equations))
+    return Problem("unknown", raw=q, note="system with mismatched unknowns")
+
+
+@lru_cache(maxsize=2048)
+def parse_problem(question: str) -> Problem:
+    q = normalize_text(question)
+    q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
+    if not q:
+        return Problem("unknown", raw=question, note="empty question")
+    for parser in (_parse_limit, _parse_integral, _parse_derivative):
+        problem = parser(q)
+        if problem is not None:
+            return problem
+    for parser in (_parse_equations, _parse_evaluate):
+        problem = parser(q)
+        if problem is not None:
+            return problem
+    return Problem("unknown", raw=q, note="unsupported problem type")

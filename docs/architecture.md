@@ -1,137 +1,107 @@
-# System Architecture
+# Architecture
 
-## Overview
-
-Hallucination Guard is a verification layer placed between an AI tutoring model and a student. It intercepts the AI's answer, runs symbolic and statistical checks, and returns a calibrated risk score with human-readable explanations before the answer is displayed.
-
-```
-Student Input
-    │
-    ▼
-AI Tutoring Model
-    │
-    ▼ (question, model_answer, student_level)
-┌───────────────────────────────────────────┐
-│           Hallucination Guard API          │
-│                                           │
-│  ┌──────────────────────────────────┐     │
-│  │       Feature Extraction         │     │
-│  │  - Text features (hedges, steps) │     │
-│  │  - Number extraction             │     │
-│  │  - Student level encoding        │     │
-│  └──────────────┬───────────────────┘     │
-│                 │                         │
-│  ┌──────────────▼───────────────────┐     │
-│  │       Symbolic Verifiers         │     │
-│  │  - Algebra plug-in (SymPy)       │     │
-│  │  - Step consistency (SymPy)      │     │
-│  │  - Calculus verifier (SymPy)     │     │
-│  │    • Derivatives                 │     │
-│  │    • Indefinite integrals        │     │
-│  │    • Definite integrals          │     │
-│  │    • Limits (incl. ∞, DNE)       │     │
-│  └──────────────┬───────────────────┘     │
-│                 │                         │
-│  ┌──────────────▼───────────────────┐     │
-│  │         Risk Scoring             │     │
-│  │  - Heuristic overrides           │     │
-│  │  - ML model (LR/RF/GBM)          │     │
-│  │  - Student-level adjustment      │     │
-│  │  - max(heuristic, ML)            │     │
-│  └──────────────┬───────────────────┘     │
-│                 │                         │
-│  ┌──────────────▼───────────────────┐     │
-│  │         Policy Engine            │     │
-│  │  - Risk → (label, action)        │     │
-│  │  - Student-level thresholds      │     │
-│  │  - Reason generation             │     │
-│  └──────────────┬───────────────────┘     │
-└─────────────────┼─────────────────────────┘
-                  │
-    ┌─────────────▼─────────────┐
-    │   ScoreResponse            │
-    │   risk: 0.0–1.0            │
-    │   label: low/med/high_risk │
-    │   action: allow/clarify/   │
-    │           block            │
-    │   reasons: [...]           │
-    │   features: {...}          │
-    └─────────────┬─────────────┘
-                  │
-    ┌─────────────▼─────────────┐
-    │   React Frontend           │
-    │   - Risk gauge (±2% band)  │
-    │   - Reason cards           │
-    │   - Feedback collection    │
-    │   - Session history + CSV  │
-    └───────────────────────────┘
-          │
-          ▼ (feedback)
-    feedback.jsonl → retrain_from_feedback.py
-```
-
-## Component Responsibilities
-
-### Backend (`backend/app/`)
-
-| Module | Responsibility |
-|--------|---------------|
-| `routers/score.py` | POST /score endpoint — orchestrates feature extraction, scoring, policy |
-| `routers/feedback.py` | POST /feedback — appends user labels to `feedback.jsonl` |
-| `core/scoring.py` | `build_features()`, `heuristic_risk()` with student-level adjustment |
-| `core/model_store.py` | Loads trained models from `backend/models/` |
-| `features/algebra_features.py` | Text + structural feature extraction; student level encoding |
-| `verifiers/linear_equation.py` | SymPy-based equation plug-in verification |
-| `verifiers/step_checker.py` | SymPy-based step consistency checking |
-| `verifiers/calculus_verify.py` | SymPy-based derivative/integral/limit verification |
-| `policy/decision.py` | Risk → action mapping with per-level thresholds; reason generation |
-
-### ML Pipeline (`experiments/`)
-
-| Script | Purpose |
-|--------|---------|
-| `merge_datasets.py` | Merges all source datasets into stratified train/dev |
-| `train.py` | 5-fold CV, model comparison, saves best model |
-| `eval.py` | Dev set evaluation with per-domain/error/severity breakdowns |
-| `ablation.py` | Measures importance of each verifier feature group |
-| `retrain_from_feedback.py` | Active learning loop: feedback + uncertainty sampling |
-| `run_all.sh` | Single script for full reproducible pipeline |
-
-### Frontend (`frontend/src/`)
-
-| Component | Responsibility |
-|-----------|---------------|
-| `App.jsx` | State management, submit handler, CSV export |
-| `ScoreForm.jsx` | Q+A input form with student level selector |
-| `ResultCard.jsx` | Risk gauge (with confidence band), reason cards |
-| `FeedbackButton.jsx` | Correct/Hallucinated buttons + optional notes field |
-| `HistoryPanel.jsx` | Session history sidebar with CSV download |
-
-## Risk Score Formula
+Hallucination Guard is a verification service between a tutoring model and a student. Symbolic
+verification produces evidence and a verdict, a calibrated model turns evidence plus surface signals
+into a probability, and a policy turns that probability into an action for a given student level.
 
 ```
-risk = max(ml_risk, heuristic_risk) + student_level_adjustment
-
-Heuristic overrides (applied before ML):
-  calculus mismatch    → 0.95
-  calculus verified    → 0.20
-  calc parse unclear   → 0.55
-  algebra plug-in fail → 0.90
-  no steps shown       → 0.60
-  default              → 0.20
-
-Student-level adjustments:
-  Pre-Algebra   +0.10  (strictest)
-  Algebra I     +0.05
-  Algebra II    +0.00
-  Calculus      -0.05  (most lenient)
+                    ┌──────────────────────── analysis (worker process, time-boxed) ─────────────────────────┐
+ question ─┐        │                                                                                        │
+           ├─► normalize ─► parse problem ─► ground truth (SymPy)                                            │
+ answer ───┘        │            │                     │                                                     │
+                    │            ▼                     ▼                                                     │
+                    │     extract claim ───────► final-answer verifier ──┐                                   │
+                    │     extract step chains ─► step verifier ─────────┼─► checks ─► verdict ─► features    │
+                    │     text signals ─────────────────────────────────┘                                    │
+                    └───────────────────────────────────────────────────────────────────────────┬────────────┘
+                                                                                                │
+                      risk model (JSON logreg + isotonic) ─► clip to evidence bounds ─► risk ───┤
+                                                                                                ▼
+                                                              policy(student level) ─► action, guidance, reasons
 ```
 
-## Risk Thresholds (by Student Level)
+## Modules
 
-| Level | High Threshold | Medium Threshold |
-|-------|---------------|-----------------|
-| Pre-Algebra | 0.65 | 0.35 |
-| Algebra I | 0.70 | 0.40 |
-| Algebra II | 0.75 | 0.45 |
-| Calculus | 0.80 | 0.50 |
+| Layer | Module | Responsibility |
+|---|---|---|
+| Symbolic core | `symbolic/normalize.py` | Unicode (`−×÷²√π∞`), LaTeX (`\frac`, `\sqrt`, `\boxed`, `\left`, `\int`, `\lim`, `\frac{d}{dx}`), Markdown (bold versus `**` powers), and number words (`infinity`), mapped to one plain dialect |
+| | `symbolic/parser.py` | **Safe** parsing (below) |
+| | `symbolic/equivalence.py` | expression equivalence (randomized numeric testing at 12 points, symbolic fallback), rounding-aware value comparison, real solution sets (`solveset`), relations between solution sets (equivalent, gained, lost, different), 2×2 systems, display formatting |
+| | `symbolic/extract.py` | step segmentation (lines, numbered lists, arrows, sentences), math-span detection inside prose, relation chains (`a = b = c`), final-claim location (`\boxed` > "final answer" > "answer is" > named result > conclusion words > last relation > last informative step) |
+| | `symbolic/problem.py` | question → `Problem(kind, unknowns, equations, expr, order, bounds, limit point, goal)` for equations, systems, derivatives, integrals, definite integrals, limits, evaluation and simplification; anything else is `unknown` |
+| Verifiers | `verifiers/final_answer.py` | compares the claim with ground truth: full solution sets (missing and extraneous roots), "no solution" and "all reals", ordered pairs, antiderivatives by differentiation (`+ C` warning), limits including ±∞ and DNE (one-sided limits), rounding tolerance for decimals |
+| | `verifiers/steps.py` | **equation mode** tracks the solution set through the chain of equations, so `2x = 12 → x = 8` fails, disjunctions (`x = 2 or x = 3`) are grouped, squaring that adds roots is a warning, and recovery after an error is accepted; **expression mode** checks every adjacent pair is equal; arithmetic claims (`18 ÷ 3 = 5`); `d/dx[…]` operators are evaluated, `∫ f dx = F` is checked by differentiation; limits check substitution steps |
+| | `features/text_features.py` | surface signals (hedges, overconfidence, self-correction, length, numbers not in the question), used by the model when evidence is missing |
+| Core | `core/analysis.py` | runs the above, assigns `correct`, `incorrect`, `flawed_reasoning` or `unverified`, builds the feature vector and per-stage timings |
+| | `core/runner.py` | time-boxed execution in a warm `spawn` process pool; on a timeout or crash the workers are killed and the pool is recreated, and the request degrades to `unverified` |
+| | `core/risk_model.py` | loads and evaluates the portable JSON model with NumPy; returns probability and per-feature logit contributions |
+| | `core/scoring.py` | clips the model probability to the verdict's evidence bounds; uses fixed priors if no model is available |
+| | `policy/decision.py` | per-level thresholds → `allow`, `ask_clarifying_or_verify` or `block_and_verify`; reasons and one-sentence guidance |
+| API | `main.py`, `routers/`, `services/scorer.py` | FastAPI app factory, v1 and legacy routes, request IDs, `Server-Timing`, limits, CORS |
+
+## Key design decisions
+
+**Proofs bound the model.** The model is trained on synthetic data and can be wrong out of
+distribution; a SymPy proof cannot. The verdict therefore defines bounds: `incorrect` [0.90, 1],
+`flawed_reasoning` [0.60, 1], `correct` [0, 0.25], `unverified` [0.50, 1]. The model only decides where
+proofs are silent, and every response states the bounds that applied. The `unverified` floor means an
+answer that could not be checked is never rated more likely right than wrong. Because every review
+threshold is below 0.5, it is never allowed automatically.
+
+**Risk is level-independent.** v0.2 adjusted both the risk *and* the thresholds by student level, so its
+"risk" was not a probability of anything. Now the risk estimates P(hallucinated | answer), and the level
+only selects thresholds (Pre-Algebra blocks at 0.60, Calculus at 0.75).
+
+**Solution sets, not plug-in checks.** Comparing solution sets catches what plugging in the claimed value
+cannot: a missing root (`x = 2` for `x² − 5x + 6 = 0`), an extraneous root, and a "no solution" claim.
+Tracking the set through each step localizes the first invalid step.
+
+**Verifier dropout.** Every training row is duplicated with its verifier evidence masked, so the
+model has a defined behaviour when verification fails. Without evidence it falls back to text signals
+and lands near 0.5 (review), which is the honest answer.
+
+**Portable model.** Logistic regression plus an isotonic map is a few arrays. The file is JSON,
+versioned in git, diffable, safe to load, and independent of the scikit-learn version. Explanations
+are exact logit contributions.
+
+## Safety
+
+The text that reaches the parser comes from an untrusted model and, through the API, from anyone.
+
+1. **Character whitelist**: digits, ASCII letters, whitespace, `+-*/^().`. Nothing else reaches
+   tokenization.
+2. **Identifier whitelist**: letter runs are split into known function names (`sin`, `ln`, `sqrt`, …),
+   constants (`pi`, `e`, `oo`) and single-letter symbols. `__import__`, `os` or `lambda` become harmless
+   products of single letters.
+3. **Restricted evaluation namespace**: `{"__builtins__": {}}` plus SymPy constructors only.
+4. **Resource guards on the unevaluated tree**: at most 400 characters, 40-digit literals, exponents
+   ≤ 200, 600 nodes. `9^9^9^9` is rejected before SymPy evaluates anything.
+5. **Wall-clock limit**: 5 s per request (`HG_VERIFY_TIMEOUT_S`) in a killable worker process.
+6. **Request limits**: question ≤ 2,000 characters, answer ≤ 6,000, batch ≤ 100 (`413` otherwise).
+
+`tests/test_parser_security.py` asserts that hostile inputs either raise `MathParseError` or produce
+only whitelisted node types, and that no side effect occurs.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HG_MODEL_PATH` | `backend/models/risk_model.json` | risk model to load (evidence priors are used if missing) |
+| `HG_FEEDBACK_PATH` | `backend/data/feedback.jsonl` | where `POST /v1/feedback` appends |
+| `HG_CORS_ORIGINS` | localhost:5173, 127.0.0.1:5173, localhost:8080 | comma-separated allowed origins |
+| `HG_VERIFY_MODE` | `process` | `process` (time-boxed workers) or `inline` (tests and debugging) |
+| `HG_VERIFY_WORKERS` | `2` | worker processes |
+| `HG_VERIFY_TIMEOUT_S` | `5` | per-request verification deadline |
+| `HG_MAX_QUESTION_CHARS`, `HG_MAX_ANSWER_CHARS`, `HG_MAX_BATCH_ITEMS` | 2000, 6000, 100 | request limits |
+
+## Frontend
+
+`frontend/` is a React + Vite reviewer console:
+- **single-answer mode** with an example gallery, verdict banner, risk meter showing the level's thresholds,
+  verified correction, step trace with the failing step highlighted, checks, and per-signal contributions;
+- **batch mode**: CSV or JSON Lines, chunked to the API limit, results table, CSV export;
+- **history** kept in `localStorage`, exportable as CSV or JSON;
+- **feedback** buttons that call `/v1/feedback`;
+- **deep links**: `?q=…&a=…&level=…` re-runs a check.
+
+In development, Vite proxies the API, so the app is same-origin. In Docker, nginx does the same.

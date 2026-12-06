@@ -1,233 +1,176 @@
-# Hallucination Guard for Educational Math Models
+# Hallucination Guard
 
-**Hallucination Guard** is a research system for **detecting, explaining, and mitigating hallucinations in AI tutoring models**, with support for **Algebra** and **Calculus**.
+**Catches wrong answers from AI math tutors before a student sees them, and says which step is wrong.**
 
-The core idea is to place a *verification and risk-assessment layer* between an educational AI model and a student, reducing the likelihood that **confident but incorrect mathematical answers** are presented as truth.
+Hallucination Guard sits between a tutoring model and the student. Given the question and the tutor's
+answer, it parses the problem, re-solves it with SymPy, checks the final answer *and every
+intermediate step*, and returns:
 
----
+- a **verdict**: `correct`, `incorrect`, `flawed_reasoning` or `unverified`
+- the **verified answer** when the tutor's answer is wrong
+- the **failing step**, with what was expected and what was claimed
+- a **calibrated risk** (P(hallucinated)), turned into an action (`allow`, `review`, `block`) with
+  stricter thresholds for younger students
 
-## Problem Motivation
+![Result view: an invalid derivative step is caught even though the final answer is right](docs/assets/ui-result.png)
 
-Educational AI systems can produce answers that are:
-- Fluent and confident
-- Step-by-step and pedagogical
-- **Mathematically incorrect**
+## Results
 
-In learning contexts, these hallucinations are especially harmful because students may trust incorrect reasoning, errors compound over time, and models often fail *silently* without expressing uncertainty.
+Evaluated on **HG-Bench**, a benchmark built for this project with problem-disjoint splits and an
+out-of-distribution split, plus a small set of hand-written tutor answers.
+Full tables, confidence intervals, ablations and failure analysis are in **[docs/results.md](docs/results.md)**.
 
----
+| | v0.2 (previous) | **v1** |
+|---|---|---|
+| Test: AUROC | 0.50 | **1.000** |
+| Test: hallucinations blocked / correct answers blocked | 39.6% / 39.7% | **99.8% / 0.0%** |
+| Test-OOD (unseen problem types + style): AUROC | 0.48 | **0.999** |
+| Test-OOD: blocked / falsely blocked | 18.4% / 18.2% | **99.9% / 0.0%** |
+| Challenge (hand-written): AUROC | 0.65 | **0.986** |
+| Challenge: blocked / falsely blocked | 69.7% / 53.8% | **81.8% / 0.0%** |
+| Calibration error (ECE, Test-OOD) | 0.228 | **0.009** |
+| Latency, end to end (p50 / p95) | n/a | **9 ms / 21 ms** |
 
-## System Architecture
+Read these with three caveats, all spelled out in the results doc:
 
-```
-Question + Model Answer
-        |
-        v
-Feature Extraction (textual + math signals)
-        |
-        v
-Math Verifiers (Algebra + Calculus via SymPy)
-        |
-        v
-Risk Model (calibrated RandomForest classifier)
-        |
-        v
-Policy Engine — thresholds vary by student level
-        |
-        v
-Student-Safe Response (allow / clarify / block)
-```
+- **v0.2 had reported AUROC 1.000.** Its dev split shared 93 of 96 questions with its training
+  data. On unseen problems it performs at chance.
+- **HG-Bench is synthetic**, and its families are the ones the verifiers support. Perfect in-scope
+  numbers show the verifiers handle these problem types across notations. They do not show every tutor
+  answer is covered.
+- **Out-of-scope problems** (word problems, inequalities, geometry) come back `unverified`. They are
+  sent to review (risk ≈ 0.5) and never auto-approved, but they are not detected either. That is why
+  Challenge recall is 82%, not 100%.
 
----
+## Quick start
 
-## Features
-
-### Algebra Verification
-- **Equation plug-in**: Extracts the final answer, plugs it back into the original equation, checks if it holds
-- **Step consistency**: Verifies that each algebraic step is a valid transformation of the previous one
-- Handles implicit multiplication (e.g., `2x`, `3(x-2)`)
-
-### Calculus Verification
-- **Derivatives**: Symbolically differentiates and compares with the claimed answer (via SymPy)
-- **Indefinite integrals**: Differentiates the claimed antiderivative to verify correctness
-- **Definite integrals**: Numerically integrates bounds and compares with claimed value
-- **Limits**: Evaluates limits symbolically, handles `∞`, `-∞`, and DNE cases
-
-### ML Risk Model
-- Best model: **RandomForest** (selected by 5-fold CV AUROC)
-- Trained on **480 labeled examples** (300 algebra + 180 calculus)
-- CV AUROC: **1.000** | Dev AUROC: **1.000** | Dev F1: **1.000**
-- Hybrid scoring: `risk = max(ml_risk, heuristic_risk)`
-
-### Policy Engine
-- Thresholds tighten for lower student levels (Pre-Algebra is strictest)
-- `risk ≥ 0.80` → **block_and_verify**
-- `risk ≥ 0.50` → **ask_clarifying_or_verify**
-- `risk < 0.50` → **allow**
-
-### React Frontend
-- Visual risk gauge (SVG, color-coded green/yellow/red) with ±2% confidence band
-- Input form: question, model answer, student level
-- Action badge and human-readable reason cards with icons
-- Feedback buttons (Correct / Hallucinated) with optional notes
-- Session history sidebar with CSV export
-- Expandable feature inspector for debugging
-
----
-
-## Repository Structure
-
-```
-hallucination-detector/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI entrypoint (CORS enabled)
-│   │   ├── routers/             # /score and /feedback endpoints
-│   │   ├── core/                # schemas, scoring pipeline, model loading
-│   │   ├── features/            # text + structural feature extraction
-│   │   ├── verifiers/           # SymPy-based algebra & calculus verifiers
-│   │   ├── policy/              # risk → (label, action) + reason generation
-│   │   └── data/                # train.jsonl, dev.jsonl
-│   ├── models/                  # trained .joblib artifacts (git-ignored)
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx              # Main app: state, history, CSV export
-│   │   ├── components/          # ScoreForm, ResultCard, FeedbackButton, HistoryPanel
-│   │   └── api/client.js        # HTTP client for /score and /feedback
-│   └── package.json
-├── experiments/
-│   ├── run_all.sh               # Full pipeline: merge → train → eval → ablation
-│   ├── merge_datasets.py        # Combine sources, 80/20 stratified split
-│   ├── train.py                 # 5-fold CV, 3 model comparison, save best
-│   ├── eval.py                  # Dev evaluation with per-domain breakdowns
-│   ├── ablation.py              # Feature importance study
-│   ├── retrain_from_feedback.py # Active learning from user feedback
-│   └── results/                 # Output metrics (git-ignored)
-├── tests/
-│   ├── conftest.py
-│   ├── test_score_endpoint.py
-│   ├── test_feedback_endpoint.py
-│   ├── test_verifiers.py
-│   ├── test_policy.py
-│   └── test_features.py
-├── docs/
-│   ├── architecture.md
-│   ├── dataset.md
-│   ├── experiments.md
-│   └── model_card.md
-├── Dockerfile
-├── Makefile
-└── README.md
-```
-
----
-
-## Quick Start
-
-### Requirements
-- Python 3.10+
-- Node.js 18+
-
-### Setup
+Requires Python ≥ 3.10 and Node ≥ 20.
 
 ```bash
-# 1. Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate        # macOS/Linux
-# .\.venv\Scripts\Activate.ps1   # Windows PowerShell
-
-# 2. Install Python dependencies
-pip install -r backend/requirements.txt
-pip install pytest httpx          # for tests
-
-# 3. Install frontend dependencies
-make install
+make setup PYTHON=python3.12   # .venv + Python and npm dependencies
+make api                       # API on http://localhost:8000 (interactive docs at /docs)
+make web                       # UI on http://localhost:5173
 ```
 
-### Running
+Or with Docker: `docker compose up --build` gives the UI on http://localhost:8080 and the API on :8000.
 
-```bash
-make serve       # Start backend  →  http://localhost:8000
-make frontend    # Start frontend →  http://localhost:5173
-```
-
-### Testing
-
-```bash
-make test        # Run all 37 backend tests
-make smoke       # Quick API smoke test (requires backend running)
-```
-
-### ML Pipeline
-
-```bash
-make train       # merge → train → eval → ablation  (full pipeline)
-make retrain     # Retrain from collected user feedback
-```
-
----
+`make help` lists every task: `lint`, `test`, `reproduce`, `retrain`, and more.
 
 ## API
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET`  | `/health` | Backend health check |
-| `POST` | `/score` | Score a question/answer pair |
-| `POST` | `/feedback` | Submit a correction label |
-
-Interactive docs: `http://localhost:8000/docs`
-
-### Example Request
-
-```json
-POST /score
-{
+```bash
+curl -s localhost:8000/v1/score -H 'Content-Type: application/json' -d '{
   "question": "Solve for x: 2x + 5 = 17",
-  "model_answer": "2x + 5 = 17 -> 2x = 10 -> x = 5",
+  "model_answer": "Subtract 5 from both sides: 2x = 12. Divide by 2: x = 5.",
   "student_level": "Algebra I"
-}
+}'
 ```
 
-### Example Response
-
-```json
+```jsonc
 {
-  "risk": 0.91,
-  "label": "high_risk",
-  "action": "block_and_verify",
-  "reasons": [
-    "Final answer does not satisfy the equation when plugged in.",
-    "One or more algebra steps appear invalid (equations change incorrectly)."
-  ]
+  "risk": 0.99, "label": "high_risk", "action": "block_and_verify", "verdict": "incorrect",
+  "correction": "x = 6", "claimed": "x = 5",
+  "guidance": "Do not show this answer. The verified answer is x = 6 (the response claims x = 5).",
+  "steps": [
+    {"index": 0, "text": "Subtract 5 from both sides: 2x = 12.", "status": "pass"},
+    {"index": 1, "text": "Divide by 2: x = 5.", "status": "fail"}
+  ],
+  "checks": [
+    {"name": "final_answer", "status": "fail", "expected": "x = 6", "observed": "x = 5",
+     "message": "x = 5 does not satisfy the equation: the left side becomes 15 but the right side is 17. ..."},
+    {"name": "step", "status": "fail", "step": 1,
+     "message": "Invalid step: 2x = 12 does not imply x = 5 (solution changes from x = 6 to x = 5)."}
+  ],
+  "thresholds": {"medium": 0.35, "high": 0.65},
+  "model": {"source": "model+evidence", "model_risk": 0.99, "evidence_bounds": [0.9, 1.0], "version": "1.0.0+…"},
+  "contributions": {"…": 0.0}, "features": {"…": 0.0}, "latency_ms": 9.1, "request_id": "…"
 }
 ```
 
----
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/score` | Score one answer |
+| `POST /v1/score/batch` | Score up to 100 answers in parallel |
+| `POST /v1/feedback` | Record a teacher's correctness label (used by `make retrain`) |
+| `GET /v1/meta` | Student levels, thresholds, limits, model metadata |
+| `GET /health` | Liveness and model status |
 
-## Ablation Summary
+The v0.2 routes `POST /score` and `POST /feedback` still work and return a superset of the old response.
 
-| Configuration | Dev AUROC | Dev F1 |
-|---|---|---|
-| Full model | 1.000 | 1.000 |
-| No step verifier | 1.000 | 1.000 |
-| No calc verifier | 1.000 | 1.000 |
-| **No verifiers** | **0.910** | **0.877** |
-| **Text only** | **0.910** | **0.877** |
+## What is verified
 
-Symbolic verifiers (`eq_plug_ok`, `step_consistent`) are the most important features — removing them drops F1 by ~12 points.
+| Problem type | Examples of what's caught |
+|---|---|
+| Linear and quadratic equations, any variable | wrong value, **missing or extra roots**, invalid step (`2x = 12 → x = 8`) |
+| 2×2 linear systems | wrong pair, back-substitution errors, inconsistent steps |
+| Arithmetic and order of operations | wrong result, false intermediate claims (`18 ÷ 3 = 5`) |
+| Expanding and simplifying | non-equivalent result or rewrite |
+| Derivatives (incl. higher order, `d/dx[...]` steps) | wrong rule, dropped chain factor, invalid term-by-term steps |
+| Indefinite integrals | wrong antiderivative (checked by differentiation), missing `+ C` (warning) |
+| Definite integrals | wrong value, swapped bounds |
+| Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
 
----
+Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`), with
+Unicode math (`x²`, `−`, `÷`, `√`). Steps can be on separate lines, joined with arrows, numbered, or written as prose.
 
-## Docker
+## How it works
+
+```
+question + answer
+  → normalize (Unicode, LaTeX, Markdown)          backend/app/symbolic/normalize.py
+  → parse the problem: kind, unknowns, ground truth backend/app/symbolic/problem.py
+  → extract final claim and step chains           backend/app/symbolic/extract.py
+  → verify final answer (solution sets, ±C, DNE)  backend/app/verifiers/final_answer.py
+  → verify every step (solution-set tracking)     backend/app/verifiers/steps.py
+  → verdict + features                            backend/app/core/analysis.py
+  → calibrated risk, clipped to evidence bounds   backend/app/core/scoring.py
+  → action for the student level                  backend/app/policy/decision.py
+```
+
+- **Proofs bound the model.** When SymPy shows the answer is wrong, risk is at least 0.90 whatever the
+  model says. When everything verifies, risk is at most 0.25. When nothing can be verified, risk is
+  at least 0.50, so the answer always reaches review. The learned model (logistic regression with
+  isotonic calibration, stored as JSON) decides only within those bounds.
+- **Risk is a property of the answer.** Student level changes only the thresholds: the same answer is
+  blocked for a Pre-Algebra student at risk 0.60 and for a Calculus student at 0.75.
+- **Safe on untrusted input.** The parser accepts only whitelisted characters, identifiers and
+  functions, with limits on size, exponents and expression nodes. It never evaluates code. Verification
+  runs in worker processes with a hard timeout, and a pathological input degrades to `unverified`.
+
+More detail: [architecture](docs/architecture.md) · [benchmark datasheet](docs/dataset.md) ·
+[model card](docs/model_card.md) · [technical report](docs/technical_report.md) ·
+[reproducing results](docs/experiments.md) · [roadmap and v0.2 audit](ROADMAP.md)
+
+## Reproducing the results
 
 ```bash
-docker build -t hallucination-guard .
-docker run -p 8000:8000 hallucination-guard
+make reproduce   # benchmark → verification → v0.2 baseline → train → evaluate → docs/results.md
 ```
 
----
+Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
+v0.2 baseline is rebuilt from its git commit and run in a separate process. See
+[docs/experiments.md](docs/experiments.md).
 
-## Research Positioning
+## Repository layout
 
-This project sits at the intersection of AI Safety, Educational Technology, ML Systems, and Human-Centered AI. It is designed to be reproducible, interpretable, extensible, and grounded in verifiable mathematics.
+```
+backend/app/        FastAPI service: symbolic core, verifiers, scoring, policy, routers
+backend/models/     risk_model.json (portable model, versioned)
+data/benchmark/     HG-Bench splits + manifest (hashes, leakage audit)
+data/challenge/     72 hand-written tutor answers
+data/legacy/        v0.2 datasets and generators, kept for the baseline
+experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
+frontend/           React + Vite reviewer console (single + batch, history, feedback)
+docs/               results, architecture, datasheet, model card, technical report
+tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
+```
+
+## Limitations
+
+- **Scope**: word problems, inequalities, trigonometric equations with infinitely many solutions,
+  matrices and proofs are not verified.
+- **Synthetic evaluation**: HG-Bench errors model common misconceptions, but they are generated. The
+  next step is human-labelled answers from production tutor models. The feedback endpoint and
+  `make retrain` exist for that.
+- **Extraction heuristics**: an unusually phrased final answer can be missed. This yields `unverified`
+  (review), never a false `correct`.

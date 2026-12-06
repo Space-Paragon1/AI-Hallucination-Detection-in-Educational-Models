@@ -1,0 +1,76 @@
+"""Application service: request -> analysis -> risk -> decision -> response."""
+
+from __future__ import annotations
+
+import time
+from collections import Counter
+
+from backend.app.core.analysis import Analysis
+from backend.app.core.risk_model import RiskModel
+from backend.app.core.runner import AnalysisRunner
+from backend.app.core.schemas import (
+    CheckOut,
+    ModelOut,
+    ProblemOut,
+    ScoreResponse,
+    StepOut,
+    ThresholdsOut,
+)
+from backend.app.core.scoring import score
+from backend.app.policy.decision import decide, guidance_for, reasons_from_analysis
+
+
+class Scorer:
+    def __init__(self, runner: AnalysisRunner, model: RiskModel | None):
+        self.runner = runner
+        self.model = model
+
+    def build_response(self, analysis: Analysis, student_level: str | None, started: float, request_id: str | None) -> ScoreResponse:
+        risk = score(analysis, self.model)
+        decision = decide(risk.risk, student_level)
+        top = dict(sorted(risk.contributions.items(), key=lambda kv: abs(kv[1]), reverse=True)[:8])
+        return ScoreResponse(
+            risk=risk.risk,
+            label=decision.label,
+            action=decision.action,
+            verdict=analysis.verdict,
+            reasons=reasons_from_analysis(analysis, risk.contributions),
+            guidance=guidance_for(analysis, decision.action),
+            correction=analysis.correction,
+            claimed=analysis.claimed,
+            problem=ProblemOut(kind=analysis.problem_kind, domain=analysis.domain, summary=analysis.problem_summary),
+            checks=[CheckOut(**c.to_dict()) for c in analysis.checks],
+            steps=[StepOut(**s.to_dict()) for s in analysis.steps],
+            thresholds=ThresholdsOut(medium=decision.thresholds[0], high=decision.thresholds[1]),
+            model=ModelOut(
+                source=risk.source,
+                version=self.model.version if self.model else None,
+                model_risk=risk.model_risk,
+                evidence_bounds=risk.bounds,
+            ),
+            contributions={k: round(v, 4) for k, v in top.items()},
+            features={k: round(float(v), 4) for k, v in analysis.features.items()},
+            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+            request_id=request_id,
+        )
+
+    def score_one(self, question: str, answer: str, student_level: str | None, request_id: str | None = None) -> ScoreResponse:
+        started = time.perf_counter()
+        analysis = self.runner.run(question, answer)
+        return self.build_response(analysis, student_level, started, request_id)
+
+    def score_many(self, items: list[tuple[str, str, str | None]], request_id: str | None = None) -> list[ScoreResponse]:
+        started = time.perf_counter()
+        analyses = self.runner.run_many([(q, a) for q, a, _ in items])
+        return [
+            self.build_response(analysis, level, started, request_id)
+            for analysis, (_, _, level) in zip(analyses, items, strict=True)
+        ]
+
+
+def summarize(results: list[ScoreResponse]) -> dict:
+    return {
+        "n": len(results),
+        "by_action": dict(Counter(r.action for r in results)),
+        "by_verdict": dict(Counter(r.verdict for r in results)),
+    }

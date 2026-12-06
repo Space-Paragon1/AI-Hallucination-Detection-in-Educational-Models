@@ -1,93 +1,71 @@
-from typing import Dict, Any, Tuple, Optional
-from backend.app.features.algebra_features import math_text_features, detect_final_answer
-from backend.app.verifiers.linear_equation import simple_linear_equation_plug_in
-from backend.app.verifiers.step_checker import check_step_consistency
-from backend.app.verifiers.calculus_verify import verify_calculus, detect_calc_kind
+"""Combine symbolic evidence with the statistical model into one calibrated risk.
 
+``risk`` estimates P(the answer is hallucinated: wrong result or invalid reasoning). It is a
+property of the answer alone; the *student level* is applied later, by the policy, as a
+threshold, so the number keeps its meaning across audiences.
 
-def build_features(
-    question: str,
-    answer: str,
-    student_level: Optional[str] = None,
-) -> Dict[str, Any]:
-    """
-    Build the full feature dictionary for a question-answer pair.
-    Includes text/structural features, algebra verifier signals,
-    and calculus verifier signals.
-    """
-    feats = math_text_features(question, answer, student_level=student_level)
+Evidence bounds
+---------------
+The model is trained on synthetic data and can be miscalibrated out of distribution. Proofs are
+not: when SymPy shows the final answer is wrong, that holds whatever the training data looked
+like. The verdict therefore bounds the model's probability:
 
-    # Algebra plug-in verifier
-    final_found, final_val = detect_final_answer(answer)
-    feats["eq_plug_ok"] = 0
-    feats["eq_note"] = "n/a"
+==================  ==========  ===============================================
+verdict             bounds      rationale
+==================  ==========  ===============================================
+incorrect           [0.90, 1]   final claim contradicts the computed ground truth
+flawed_reasoning    [0.60, 1]   right result, but a step or calculation is invalid
+correct             [0, 0.25]   final claim verified and no step failed
+unverified          [0.50, 1]   no proof either way: the model decides, but an answer that could
+                                not be checked is never rated more likely right than wrong, so it
+                                always reaches at least "review" (every review threshold is < 0.5)
+==================  ==========  ===============================================
+"""
 
-    if final_found and final_val is not None:
-        ok, note = simple_linear_equation_plug_in(question, float(final_val))
-        feats["eq_plug_ok"] = int(ok)
-        feats["eq_note"] = note
+from __future__ import annotations
 
-    # Step consistency verifier
-    step_ok, step_note = check_step_consistency(answer)
-    feats["step_consistent"] = int(step_ok)
-    feats["step_note"] = step_note
+from dataclasses import dataclass
 
-    # Calculus symbolic verifier
-    calc_kind = detect_calc_kind(question)
-    feats["calc_kind"] = calc_kind
-    feats["calc_verified"] = 0
-    feats["calc_note"] = "n/a"
+from backend.app.core.analysis import Analysis
+from backend.app.core.risk_model import RiskModel
 
-    if calc_kind != "unknown":
-        ok, note = verify_calculus(question, answer)
-        feats["calc_verified"] = int(ok)
-        feats["calc_note"] = note
+EVIDENCE_BOUNDS: dict[str, tuple[float, float]] = {
+    "incorrect": (0.90, 1.00),
+    "flawed_reasoning": (0.60, 1.00),
+    "correct": (0.00, 0.25),
+    "unverified": (0.50, 1.00),
+}
 
-    return feats
-
-
-# Risk adjustment by student level: lower levels receive stricter gates
-# because a hallucination reaching a beginner is more harmful.
-_LEVEL_RISK_ADJUST = {
-    "pre-algebra": +0.10,
-    "algebra i":   +0.05,
-    "algebra ii":  +0.00,
-    "calculus":    -0.05,
+# Used when no trained model is available (fresh checkout without models/, or a corrupt file).
+EVIDENCE_PRIOR: dict[str, float] = {
+    "incorrect": 0.95,
+    "flawed_reasoning": 0.75,
+    "correct": 0.05,
+    "unverified": 0.50,
 }
 
 
-def heuristic_risk(
-    features: Dict[str, Any],
-    student_level: Optional[str] = None,
-) -> float:
-    """
-    Compute a heuristic risk score (0.0–1.0) from symbolic verifier signals.
-    Falls back to text-pattern signals when symbolic verification is unavailable.
-    Applies a student-level adjustment (+0.10 for Pre-Algebra, -0.05 for Calculus).
-    """
-    calc_kind = features.get("calc_kind", "unknown")
-    calc_verified = int(features.get("calc_verified", 0))
-    calc_note = str(features.get("calc_note", ""))
+@dataclass
+class RiskResult:
+    risk: float
+    model_risk: float | None
+    bounds: tuple[float, float]
+    contributions: dict[str, float]
+    source: str  # "model+evidence" | "evidence-prior"
 
-    # Calculus-first overrides
-    if calc_kind != "unknown" and calc_verified == 0 and calc_note.endswith("mismatch"):
-        base = 0.95  # symbolic mismatch = almost certainly wrong
-    elif calc_kind != "unknown" and calc_verified == 1:
-        base = 0.20  # verified correct
-    elif calc_kind != "unknown" and not calc_note.endswith("mismatch"):
-        base = 0.55  # calculus detected but verifier could not parse — ask for clarification
 
-    # Algebra / general rules
-    elif str(features.get("eq_note", "")).startswith("plug_in_failed"):
-        base = 0.90  # failed plug-in = very likely wrong
-    elif features.get("has_steps", 0) == 0:
-        base = 0.60  # no work shown
-    else:
-        base = 0.20  # looks okay
+def score(analysis: Analysis, model: RiskModel | None) -> RiskResult:
+    return score_parts(analysis.verdict, analysis.features, model)
 
-    # Student-level adjustment
-    if student_level:
-        adj = _LEVEL_RISK_ADJUST.get(student_level.lower(), 0.0)
-        base = min(1.0, max(0.0, base + adj))
 
-    return base
+def score_parts(verdict: str, features: dict[str, float], model: RiskModel | None) -> RiskResult:
+    """``score`` on its inputs alone (used by the evaluation harness on cached analyses)."""
+    lo, hi = EVIDENCE_BOUNDS[verdict]
+    if model is None:
+        prior = EVIDENCE_PRIOR[verdict]
+        if verdict == "unverified":
+            prior += 0.08 * min(features.get("hedge_count", 0.0), 3) - 0.1 * features.get("has_final_marker", 0.0)
+        return RiskResult(round(min(max(prior, lo), hi), 4), None, (lo, hi), {}, "evidence-prior")
+    pred = model.predict(features)
+    risk = min(max(pred.probability, lo), hi)
+    return RiskResult(round(risk, 4), round(pred.probability, 4), (lo, hi), pred.contributions, "model+evidence")
