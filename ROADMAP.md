@@ -129,6 +129,15 @@ the first push.
       (v1.1.0: 88.2%, 2.3%, 7.8%). No ProcessBench dev problem is a plain inequality, so the new verifier
       does not change these numbers
 
+## Unreleased (dev only; test is scored again at the next release)
+
+- [x] gcd and lcm are the number-theory functions of any number of integers. SymPy's `lcm(4, 6, 8)` read
+      the third number as a polynomial generator and returned 12 (it is 24). Arguments are evaluated when
+      they are numbers of at most 100 digits (`gcd(2^3, 12)`), and anything else is out of scope. On
+      ProcessBench dev one detection is lost, and it was right for the wrong reason: `\gcd(6^210^2, 15^4)`
+      (meaning 6²·10²) was read as 6^(210²), and the guard said the answer should be 81 (it is 225); it now
+      abstains. Dev recall 12.4% → 12.2%, still no false alarm
+
 ## Next
 
 - Coverage of real solutions: counting (permutations, combinations), number theory (remainders, gcd,

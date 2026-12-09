@@ -80,7 +80,21 @@ def test_plain_text_factorial_question_is_not_misread():
 
 @pytest.mark.parametrize(
     "text, value",
-    [("factorial(8)", 40320), ("binomial(182,180)", 16471), ("gcd(180,168)", 12), ("lcm(4,6)", 12), ("floor(3.7)", 3), ("ceiling(-2.5)", -2)],
+    [
+        ("factorial(8)", 40320),
+        ("binomial(182,180)", 16471),
+        ("gcd(180,168)", 12),
+        ("lcm(4,6)", 12),
+        ("floor(3.7)", 3),
+        ("ceiling(-2.5)", -2),
+        # More than two arguments: SymPy's lcm(4, 6, 8) reads 8 as a polynomial generator and returns 12.
+        ("lcm(4,6,8)", 24),
+        ("gcd(12,18,24)", 6),
+        ("gcd(-12,18)", 6),
+        ("gcd(2^3,12)", 4),
+        ("lcm(2*3,4)", 12),
+        ("gcd(6^2*10^2,15^4)", 225),
+    ],
 )
 def test_bounded_functions(text, value):
     assert parse_math(text) == value
@@ -88,7 +102,21 @@ def test_bounded_functions(text, value):
 
 @pytest.mark.parametrize(
     "text",
-    ["factorial(10^9)", "factorial(factorial(10))", "binomial(10^9, 5*10^8)", "factorial(2^(2^100))", "(1,2)", "sin(1,2)", "2009 1005"],
+    [
+        "factorial(10^9)",
+        "factorial(factorial(10))",
+        "binomial(10^9, 5*10^8)",
+        "factorial(2^(2^100))",
+        "(1,2)",
+        "sin(1,2)",
+        "2009 1005",
+        # gcd and lcm are the number-theory functions: integers only, no polynomial gcds.
+        "gcd(x,6)",
+        "gcd(2.5,5)",
+        "lcm(4)",
+        "gcd(6^210^2,15^4)",  # 6^(210^2) has 34,000 digits; LaTeX "6^210^2" usually means 6^2 * 10^2
+        "gcd(2^(1/2),4)",
+    ],
 )
 def test_parser_rejects(text):
     with pytest.raises(MathParseError):

@@ -19,6 +19,7 @@ anything is computed, so inputs like ``9^9^9`` or ``(10^9)!`` are rejected inste
 
 from __future__ import annotations
 
+import functools
 import re
 from functools import lru_cache
 
@@ -66,6 +67,36 @@ def _safe_factorial(n, **kwargs):
     return sp.factorial(n, **kwargs)
 
 
+MAX_GCD_ARG = 10**100
+
+
+def _integer_args(name: str, args) -> list[sp.Integer]:
+    """Arguments may arrive unevaluated (2^3, 10!): evaluate those that are numbers of bounded size."""
+    values = []
+    for a in args:
+        a = sp.sympify(a)
+        try:
+            size = _magnitude(a)
+        except (OverflowError, MathParseError):
+            size = None
+        if size is None or size > MAX_GCD_ARG:
+            raise MathParseError(f"{name} needs two or more integers of at most 100 digits")
+        values.append(sp.sympify(a.doit()))
+    if len(values) < 2 or not all(v.is_Integer for v in values):
+        raise MathParseError(f"{name} needs two or more integers")
+    return values
+
+
+# SymPy's gcd/lcm take (f, g, *generators): a third number would silently become a generator, and
+# letters give polynomial gcds. Here they are the number-theory functions of any count of integers.
+def _safe_gcd(*args):
+    return sp.Integer(functools.reduce(sp.igcd, _integer_args("gcd", args)))
+
+
+def _safe_lcm(*args):
+    return sp.Integer(functools.reduce(sp.ilcm, _integer_args("lcm", args)))
+
+
 def _safe_binomial(n, k, **kwargs):
     mn, mk = _magnitude(n), _magnitude(k)
     if mn is not None and mk is not None and (mn > 10**12 or min(mk, abs(mn - mk)) > MAX_FACTORIAL_ARG):
@@ -96,8 +127,8 @@ FUNCTIONS: dict[str, sp.Basic] = {
     "abs": sp.Abs,
     "factorial": _safe_factorial,
     "binomial": _safe_binomial,
-    "gcd": sp.gcd,
-    "lcm": sp.lcm,
+    "gcd": _safe_gcd,
+    "lcm": _safe_lcm,
     "floor": sp.floor,
     "ceiling": sp.ceiling,
     "ceil": sp.ceiling,

@@ -1,7 +1,7 @@
 {
  "split": "pb_dev",
  "model_version": "1.2.0+f4b3c50cd8b0",
- "verifier_code_version": "f4b3c50cd8b0",
+ "verifier_code_version": "3944ca36be29",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7
@@ -10,14 +10,14 @@
   "n": 961,
   "n_problems": 822,
   "error_rate": 0.6482830385015609,
-  "coverage": 0.08949011446409989,
+  "coverage": 0.08844953173777315,
   "verdicts": {
    "correct": {
     "error": 1,
     "correct": 8
    },
    "incorrect": {
-    "error": 11,
+    "error": 10,
     "correct": 0
    },
    "flawed_reasoning": {
@@ -25,38 +25,38 @@
     "correct": 0
    },
    "unverified": {
-    "error": 545,
+    "error": 546,
     "correct": 330
    }
   },
   "precision_error_verdict": 1.0,
   "precision_correct_verdict": 0.8888888888888888,
-  "recall_error_verdict": 0.12359550561797752,
-  "blocked_error": 0.12359550561797752,
+  "recall_error_verdict": 0.12199036918138041,
+  "blocked_error": 0.12199036918138041,
   "blocked_correct": 0.0,
   "flagged_correct": 0.9763313609467456,
-  "auroc": 0.5634836209598526,
+  "auroc": 0.5629351201952758,
   "processbench_f1": 0.08895705521472393,
   "processbench_acc_error": 0.04654895666131621,
   "processbench_acc_correct": 1.0,
-  "step_exact_when_flagged": 0.37662337662337664,
-  "step_not_after_gold_when_flagged": 0.42857142857142855,
+  "step_exact_when_flagged": 0.3815789473684211,
+  "step_not_after_gold_when_flagged": 0.4342105263157895,
   "ci95": {
    "auroc": [
-    0.5332487254982675,
-    0.5943486906251677
+    0.5319613670653058,
+    0.5940821453981252
    ],
    "blocked_error": [
-    0.09599726027397261,
-    0.15238432165318958
+    0.0978899728734494,
+    0.14841757683515366
    ],
    "blocked_correct": [
     0.0,
     0.0
    ],
    "flagged_correct": [
-    0.9592867095906208,
-    0.9915254237288136
+    0.9603399433427762,
+    0.991454802259887
    ]
   }
  },
@@ -98,12 +98,12 @@
    "step_not_after_gold_when_flagged": 1.0,
    "ci95": {
     "auroc": [
-     0.40797902287465854,
-     0.5914777992911405
+     0.4066348127636101,
+     0.5802962397448008
     ],
     "blocked_error": [
-     0.018173701298701297,
-     0.15517241379310345
+     0.018859189378057303,
+     0.1375120540019287
     ],
     "blocked_correct": [
      0.0,
@@ -119,14 +119,14 @@
    "n": 295,
    "n_problems": 284,
    "error_rate": 0.6101694915254238,
-   "coverage": 0.1152542372881356,
+   "coverage": 0.11186440677966102,
    "verdicts": {
     "correct": {
      "error": 1,
      "correct": 5
     },
     "incorrect": {
-     "error": 8,
+     "error": 7,
      "correct": 0
     },
     "flawed_reasoning": {
@@ -134,38 +134,38 @@
      "correct": 0
     },
     "unverified": {
-     "error": 151,
+     "error": 152,
      "correct": 110
     }
    },
    "precision_error_verdict": 1.0,
    "precision_correct_verdict": 0.8333333333333334,
-   "recall_error_verdict": 0.15555555555555556,
-   "blocked_error": 0.15555555555555556,
+   "recall_error_verdict": 0.15,
+   "blocked_error": 0.15,
    "blocked_correct": 0.0,
    "flagged_correct": 0.9565217391304348,
-   "auroc": 0.5851690821256038,
+   "auroc": 0.5834057971014492,
    "processbench_f1": 0.125,
    "processbench_acc_error": 0.06666666666666667,
    "processbench_acc_correct": 1.0,
-   "step_exact_when_flagged": 0.42857142857142855,
-   "step_not_after_gold_when_flagged": 0.5,
+   "step_exact_when_flagged": 0.4444444444444444,
+   "step_not_after_gold_when_flagged": 0.5185185185185185,
    "ci95": {
     "auroc": [
-     0.5303418818663137,
-     0.6411840458246708
+     0.5359515701370369,
+     0.6450385036372743
     ],
     "blocked_error": [
-     0.10673575560135629,
-     0.20958993614979982
+     0.09889914772727272,
+     0.19786235516934048
     ],
     "blocked_correct": [
      0.0,
      0.0
     ],
     "flagged_correct": [
-     0.9172775689223057,
-     0.9909969179706022
+     0.9223187196601942,
+     0.9849624060150376
     ]
    }
   },
@@ -206,19 +206,19 @@
    "step_not_after_gold_when_flagged": 0.2,
    "ci95": {
     "auroc": [
-     0.48673197267605384,
-     0.5983017569686706
+     0.4901936283008619,
+     0.6003324409404096
     ],
     "blocked_error": [
-     0.06345916604983963,
-     0.16185374753770143
+     0.05977613871635611,
+     0.15951631775346278
     ],
     "blocked_correct": [
      0.0,
      0.0
     ],
     "flagged_correct": [
-     0.9615384615384616,
+     0.9629148629148628,
      1.0
     ]
    }
@@ -260,27 +260,27 @@
    "step_not_after_gold_when_flagged": 0.4166666666666667,
    "ci95": {
     "auroc": [
-     0.4973785158663715,
-     0.6131583455539203
+     0.5040142550310943,
+     0.6148739668944501
     ],
     "blocked_error": [
-     0.07727558414670216,
-     0.16917294594986232
+     0.07766879460921221,
+     0.16755372881783975
     ],
     "blocked_correct": [
      0.0,
      0.0
     ],
     "flagged_correct": [
-     0.9324092928544984,
+     0.9358552631578947,
      1.0
     ]
    }
   }
  },
  "problem_kinds": {
-  "unknown": 940,
-  "evaluate": 11,
+  "unknown": 941,
+  "evaluate": 10,
   "simplify": 5,
   "equation": 4,
   "system": 1
