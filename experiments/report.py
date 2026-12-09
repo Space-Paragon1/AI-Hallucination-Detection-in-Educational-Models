@@ -4,6 +4,9 @@ Headline numbers come from ``metrics_frozen_v1.0.0.json``: the first and only ev
 the held-out splits before any change was made in response to them. ``metrics.json`` is the
 current code; where it differs, both are shown and labelled.
 
+The ProcessBench section reads only the frozen ``processbench_pb_test_v*.json`` files (one held-out
+run per release; see ``experiments/external/eval_processbench.py``). It is omitted when none exist.
+
 Run: ``python -m experiments.report``
 """
 
@@ -185,7 +188,109 @@ def breakdown_table(split_m: dict, key: str) -> str:
     return "\n".join(out)
 
 
-def render(frozen: dict, current: dict, train_m: dict) -> str:
+def _version_key(path: Path) -> tuple[int, ...]:
+    tag = path.stem.rsplit("_v", 1)[1]
+    return tuple(int(p) for p in tag.split(".") if p.isdigit())
+
+
+def load_processbench() -> list[tuple[str, dict]]:
+    """Frozen held-out ProcessBench runs, oldest first."""
+    paths = sorted(RESULTS.glob("processbench_pb_test_v*.json"), key=_version_key)
+    return [(p.stem.rsplit("_v", 1)[1], json.loads(p.read_text())) for p in paths]
+
+
+def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
+    if not runs:
+        return []
+    tag, last = runs[-1]
+    o = last["overall"]
+    v = o["verdicts"]
+    lines = [
+        "## Real LLM solutions: ProcessBench (held-out)",
+        "",
+        "[ProcessBench](https://huggingface.co/datasets/Qwen/ProcessBench) (Zheng et al., 2024; Apache-2.0) has 3,400",
+        "solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH problems. Experts labelled the",
+        "earliest wrong step of each. It is split by problem: 30% *dev* (961 solutions), used for error analysis, and",
+        f"70% *test* ({o['n']:,} solutions, {o['n_problems']:,} problems), scored once per release and frozen. Unlike",
+        "HG-Bench, most of these problems are outside the verifiers' scope, so this shows what the guard does on the",
+        "real distribution, not on the problems it was built for. Reproduce with `make processbench eval-real`.",
+        "",
+        "| Release | Covered | Error verdicts that are right | Errors blocked [CI] | Correct solutions blocked [CI] | Correct solutions sent to review or blocked | AUROC [CI] | ProcessBench F1 |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for t, r in runs:
+        p, ci = r["overall"], r["overall"]["ci95"]
+        lines.append(
+            f"| v{t} | {_pct(p['coverage'])} | {_pct(p['precision_error_verdict'])} | {_pct(p['blocked_error'])} {_ci(ci['blocked_error'])} | "
+            f"{_pct(p['blocked_correct'])} {_ci(ci['blocked_correct'])} | {_pct(p['flagged_correct'])} | "
+            f"{p['auroc']:.3f} {_ci(ci['auroc'], pct=False)} | {p['processbench_f1']:.3f} |"
+        )
+    n_err = sum(c["error"] for c in v.values())
+    n_ok = sum(c["correct"] for c in v.values())
+    lines += [
+        "",
+        f"Verdicts of v{tag} (rows) against the expert label (columns):",
+        "",
+        "| Verdict | Has an error | Correct |",
+        "|---|---|---|",
+    ]
+    for name in ("correct", "incorrect", "flawed_reasoning", "unverified"):
+        c = v.get(name, {"error": 0, "correct": 0})
+        lines.append(f"| `{name}` | {c['error']} | {c['correct']} |")
+    lines += [
+        f"| total | {n_err} | {n_ok} |",
+        "",
+        "| Source | n | Covered | Error verdicts that are right | Errors blocked | Correct solutions blocked | AUROC |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, s in last["subsets"].items():
+        prec = _pct(s["precision_error_verdict"]) if s["precision_error_verdict"] is not None else "n/a"
+        lines.append(
+            f"| {name} | {s['n']} | {_pct(s['coverage'])} | {prec} | {_pct(s['blocked_error'])} | {_pct(s['blocked_correct'])} | {s['auroc']:.3f} |"
+        )
+    lines += [
+        "",
+        "How to read it:",
+        "",
+        f"- **When the guard says a solution is wrong, it usually is** ({_pct(o['precision_error_verdict'])} of error verdicts).",
+        f"  It blocks {_pct(o['blocked_correct'])} of correct solutions. A `correct` verdict was never given to a wrong solution",
+        f"  ({v['correct']['correct']} of {v['correct']['correct'] + v['correct']['error']}).",
+        f"- **It catches few errors** ({_pct(o['blocked_error'])}). Most errors in competition math are in reasoning the verifiers",
+        "  cannot check (counting arguments, geometry, case analysis, proofs). Those solutions come back `unverified`.",
+        f"- **Almost every correct solution goes to review** ({_pct(o['flagged_correct'])}), because the guard can rarely prove a",
+        "  competition solution right. In a deployment that is review load, not a wrong approval.",
+        "- **The risk score barely ranks unverified solutions** (AUROC close to 0.5). The text features were learned on",
+        "  synthetic answers and do not transfer; the verdict, not the score, carries the signal here.",
+        "- **ProcessBench F1 is low by design.** The metric rewards locating the first error in every solution. Step-level",
+        "  judges (PRMs, LLM critics) attempt every step; this system only judges steps it can prove and abstains otherwise.",
+        "",
+    ]
+    if len(runs) > 1:
+        first_tag, first = runs[0]
+        lines += [
+            f"**Why v{first_tag} blocked more errors.** It also blocked {_pct(first['overall']['blocked_correct'])} of correct",
+            "solutions. The risk model pushed unfamiliar text to about 0.8, so most `unverified` solutions were blocked, right or",
+            "wrong alike: that is blocking at random, not detection. Since v1.1.0 an `unverified` solution always goes to review",
+            "and is never blocked, so \"blocked\" now means the verifiers found a specific error.",
+            "",
+        ]
+        dev = {t: RESULTS / f"processbench_pb_dev_v{t}.json" for t in (first_tag, tag)}
+        if all(p.exists() for p in dev.values()):
+            d0, d1 = (json.loads(dev[t].read_text())["overall"] for t in (first_tag, tag))
+            lines += [
+                f"Between releases every change was made on dev only, and test was scored once afterwards. v{tag} added a scope",
+                "gate (a problem is claimed only if the verifier models all of its conditions), arithmetic checks that work in",
+                "any problem with guards for prose, tested hypotheses and lines marked false, and factorial / binomial / gcd /",
+                f"lcm / floor / ceiling notation. On dev, error verdicts that are right went from {_pct(d0['precision_error_verdict'])}",
+                f"to {_pct(d1['precision_error_verdict'])}, and correct solutions blocked from {_pct(d0['blocked_correct'])} to",
+                f"{_pct(d1['blocked_correct'])}. Test is lower than dev ({_pct(o['precision_error_verdict'])} and {_pct(o['blocked_correct'])}):",
+                "that gap is the cost of tuning on dev, and is why test is kept separate.",
+                "",
+            ]
+    return lines
+
+
+def render(frozen: dict, current: dict, train_m: dict, processbench: list[tuple[str, dict]] | None = None) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
     lat = current.get("api_latency") or frozen.get("api_latency") or {}
@@ -304,7 +409,8 @@ def render(frozen: dict, current: dict, train_m: dict) -> str:
         "more issues, also fixed: a side condition (`for x ≠ 2`) was read as the claim; with several relations in one",
         "sentence the first was used; a step that recovered from an earlier error was flagged too; a rounded step",
         "(`x ≈ 0.333`) was treated as exact. Regression tests cover all six. Separately, the risk of `unverified` answers",
-        "is now floored at 0.5 (it was ≈0.49 in the frozen run), which guarantees they always reach review.",
+        "is now held in [0.50, 0.59] (it was ≈0.49 in the frozen run): always above the review threshold and below every",
+        "block threshold, so unverified answers always reach review and are never blocked.",
     ]
     if changed:
         lines.append("Post-fix results, which are *no longer a clean held-out estimate* because the fixes were made after seeing these errors:")
@@ -314,6 +420,7 @@ def render(frozen: dict, current: dict, train_m: dict) -> str:
         for s in ("test", "test_ood", "challenge"):
             p = cur[s]["systems"]["hybrid"]["point"]
             lines.append(f"| {s} | {p['auroc']:.3f} | {_pct(p['catch_block'])} | {_pct(p['false_block'])} | {_pct(cur[s]['verifier']['coverage'])} |")
+    lines += ["", *processbench_section(processbench or [])]
     lines += [
         "",
         "## Threats to validity",
@@ -327,8 +434,9 @@ def render(frozen: dict, current: dict, train_m: dict) -> str:
         "- **Scope.** Linear and quadratic equations, 2×2 linear systems, arithmetic, polynomial expansion, derivatives,",
         "  integrals (indefinite and definite) and limits. Everything else is *unverified*: it is routed to a human,",
         "  never auto-approved, but it is also not detected.",
-        "- **What a real deployment still needs**: answers from production tutor models, labelled by teachers. The",
-        "  feedback endpoint and `experiments/retrain_from_feedback.py` exist so this data can be collected.",
+        "- **Real solutions.** ProcessBench (above) is real LLM output, but competition math rather than tutoring. A",
+        "  deployment still needs answers from its own tutor model, labelled by teachers. The feedback endpoint and",
+        "  `experiments/retrain_from_feedback.py` exist so this data can be collected.",
         "",
     ]
     return "\n".join(lines)
@@ -342,7 +450,7 @@ def main() -> None:
     fig_rates(frozen, ASSETS / "results-blocked.png")
     fig_reliability(RESULTS / "predictions_frozen", ASSETS / "results-reliability.png")
     fig_error_types(frozen, ASSETS / "results-error-types.png")
-    (DOCS / "results.md").write_text(render(frozen, current, train_m), encoding="utf-8")
+    (DOCS / "results.md").write_text(render(frozen, current, train_m, load_processbench()), encoding="utf-8")
     print("docs/results.md and docs/assets/results-*.png written")
 
 

@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status (v1.0.0):** Phases 0–6 are implemented. Results are in [docs/results.md](docs/results.md).
+**Status (v1.1.0):** Phases 0–6 and v1.1 (real LLM solutions) are implemented. Results are in [docs/results.md](docs/results.md).
 The Docker stack is built and smoke-tested (Colima on macOS). The GitHub Actions workflow runs on
 the first push.
 
@@ -100,8 +100,23 @@ the first push.
 - [x] Makefile overhaul (`setup`, `lint`, `test`, `benchmark`, `train`, `evaluate`, `report`, `up`)
 - [x] README rewrite with honest results; updated model card, datasheet, architecture, technical report
 
+## v1.1: real LLM solutions (done)
+
+- [x] ProcessBench (3,400 real LLM solutions, expert step labels) converted, split by problem into dev (30%)
+      and test (70%); test scored once per release and frozen
+- [x] Error analysis on dev only: scope gate, arithmetic checks in any problem with guards for prose,
+      hypotheses, lines marked false, rounding and integer division; case analysis across lines
+- [x] Factorial, binomial, gcd, lcm, floor and ceiling, with argument caps checked before evaluation
+- [x] `unverified` risk held in [0.50, 0.59]: always reviewed, never allowed or blocked
+- [x] Held-out test: error verdicts right 64.3% → 88.2%, correct solutions blocked 54.0% → 2.3%, wrong
+      solutions labelled correct 4 → 0. Coverage is 7.8%, and that is the next problem
+
 ## Next
 
+- Coverage of real solutions: counting (permutations, combinations), number theory (remainders, gcd,
+  divisibility) and "sum/product/largest of the solutions" goals, each behind the scope gate
+- Risk model trained or recalibrated on real solutions (ProcessBench dev), so the score ranks answers the
+  verifiers cannot decide
 - Teacher-labelled sample of real tutor outputs (a few hundred answers from the tutor model actually
   deployed) as the first non-synthetic test set; the feedback endpoint and `make retrain` collect it
 - Inequalities (interval solution sets) and trigonometric equations (periodic solution sets)

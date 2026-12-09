@@ -15,7 +15,7 @@ from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.problem import parse_problem
 from backend.app.verifiers.base import FAIL, INCONCLUSIVE, PASS, WARN, Check
 from backend.app.verifiers.final_answer import verify_final_answer
-from backend.app.verifiers.steps import verify_steps
+from backend.app.verifiers.steps import LOST_ROOTS, verify_steps
 
 VERDICTS = ("correct", "incorrect", "flawed_reasoning", "unverified")
 
@@ -122,13 +122,19 @@ def analyze(question: str, answer: str) -> Analysis:
     t1 = time.perf_counter()
     final = verify_final_answer(problem, answer)
     t2 = time.perf_counter()
-    if problem.kind != "unknown":
-        report = verify_steps(problem, answer)
-        step_checks, failed, verified, n_checked = report.checks, report.failed_steps, report.verified_steps, report.n_checked
-    else:
-        step_checks, failed, verified, n_checked = [], set(), set(), 0
+    # Unknown problems still get their purely numeric claims checked (verifiers/steps.py).
+    report = verify_steps(problem, answer)
+    step_checks, failed, verified, n_checked = report.checks, report.failed_steps, report.verified_steps, report.n_checked
     t3 = time.perf_counter()
 
+    if final.check.status == PASS:
+        # The final answer has every root, so a step that kept only some of them was enumerating cases
+        # ("x - 6 = 0 -> x = 6", then "x - 3 = 0 -> x = 3"), not losing a root. A root that is really lost
+        # is missing from the final answer, where the final-answer check reports it.
+        lost = [c for c in step_checks if c.status == FAIL and c.message.startswith(LOST_ROOTS)]
+        if lost:
+            step_checks = [c for c in step_checks if c not in lost]
+            failed = {c.step for c in step_checks if c.status == FAIL and c.step is not None}
     checks = [final.check, *final.extra, *step_checks]
     step_texts = split_steps(normalize_text(answer))
     steps = [

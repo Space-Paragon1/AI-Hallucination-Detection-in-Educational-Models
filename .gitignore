@@ -42,3 +42,6 @@ backend/models/*
 experiments/cache/
 experiments/results/predictions/
 experiments/results/feedback_disagreements.jsonl
+
+# External datasets are downloaded at a pinned revision, not versioned (see experiments/external/)
+data/external/

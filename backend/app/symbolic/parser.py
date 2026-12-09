@@ -4,16 +4,17 @@
 code execution vector (e.g. ``().__class__.__bases__[0].__subclasses__()``). This module
 puts three independent barriers in front of it:
 
-1. **Character whitelist**: only digits, ASCII letters, whitespace, ``+-*/^().`` survive.
-   No underscores, quotes, brackets, commas, colons, or attribute access are possible.
+1. **Character whitelist**: only digits, ASCII letters, whitespace, ``+-*/^().,`` survive, and a
+   comma only as an argument separator of ``binomial``/``gcd``/``lcm`` (never a tuple). No
+   underscores, quotes, brackets, colons, or attribute access are possible.
 2. **Identifier whitelist**: every letter run is split into known function/constant names
    and single-letter variables. No other name can reach ``eval``.
 3. **Restricted namespace**: ``eval`` runs with an empty ``__builtins__`` and only the
    handful of SymPy constructors the parser emits.
 
 It also bounds the work SymPy can be asked to do: input length, literal size, node count and
-exponent magnitude are all checked on an *unevaluated* tree before anything is computed, so
-inputs like ``9^9^9`` are rejected instead of hanging a worker.
+exponent magnitude, factorial and binomial arguments are all checked on an *unevaluated* tree before
+anything is computed, so inputs like ``9^9^9`` or ``(10^9)!`` are rejected instead of hanging a worker.
 """
 
 from __future__ import annotations
@@ -39,10 +40,37 @@ MAX_EXPR_CHARS = 400
 MAX_NUMBER_DIGITS = 40
 MAX_POW_EXPONENT = 200
 MAX_NODES = 600
+MAX_FACTORIAL_ARG = 1000
 
 
 class MathParseError(ValueError):
     """Raised when text is not a safe, well-formed math expression."""
+
+
+def _magnitude(value) -> float | None:
+    value = sp.sympify(value)
+    if not value.is_number:
+        return None
+    try:
+        return abs(complex(sp.N(value, 15)))
+    except (TypeError, ValueError) as exc:
+        raise MathParseError("non-numeric argument") from exc
+
+
+# Function calls are evaluated as soon as they are built (even in an "unevaluated" parse), so the
+# combinatorial functions check their arguments before computing anything: (10^9)! must not run.
+def _safe_factorial(n, **kwargs):
+    m = _magnitude(n)
+    if m is not None and m > MAX_FACTORIAL_ARG:
+        raise MathParseError(f"factorial argument too large (> {MAX_FACTORIAL_ARG})")
+    return sp.factorial(n, **kwargs)
+
+
+def _safe_binomial(n, k, **kwargs):
+    mn, mk = _magnitude(n), _magnitude(k)
+    if mn is not None and mk is not None and (mn > 10**12 or min(mk, abs(mn - mk)) > MAX_FACTORIAL_ARG):
+        raise MathParseError("binomial coefficient too large")
+    return sp.binomial(n, k, **kwargs)
 
 
 FUNCTIONS: dict[str, sp.Basic] = {
@@ -66,15 +94,24 @@ FUNCTIONS: dict[str, sp.Basic] = {
     "log": sp.log,
     "sqrt": sp.sqrt,
     "abs": sp.Abs,
+    "factorial": _safe_factorial,
+    "binomial": _safe_binomial,
+    "gcd": sp.gcd,
+    "lcm": sp.lcm,
+    "floor": sp.floor,
+    "ceiling": sp.ceiling,
+    "ceil": sp.ceiling,
 }
+_MULTI_ARG = ("binomial", "gcd", "lcm")
 CONSTANTS: dict[str, sp.Basic] = {"pi": sp.pi, "oo": sp.oo}
 
 _KNOWN_NAMES = sorted([*FUNCTIONS, *CONSTANTS], key=len, reverse=True)
 _FUNC_ALT = "|".join(sorted(FUNCTIONS, key=len, reverse=True))
 
-_ALLOWED_CHARS = re.compile(r"^[0-9A-Za-z\s+\-*/^().]*$")
+_ALLOWED_CHARS = re.compile(r"^[0-9A-Za-z\s+\-*/^().,]*$")
 _BAD_DOT = re.compile(r"(?<!\d)\.|\.(?!\d)")
 _LONG_NUMBER = re.compile(rf"\d{{{MAX_NUMBER_DIGITS + 1},}}")
+_ADJACENT_NUMBERS = re.compile(r"\d\.?\s+\.?\d")
 _LETTER_RUN = re.compile(r"[A-Za-z]+")
 
 # A "simple argument" that may follow a function name without parentheses: ``sin x``,
@@ -206,19 +243,37 @@ def prepare(text: str, variables: frozenset[str] = frozenset()) -> str:
     if len(expr) > MAX_EXPR_CHARS:
         raise MathParseError("expression too long")
     if not _ALLOWED_CHARS.match(expr):
-        bad = sorted({c for c in expr if not re.match(r"[0-9A-Za-z\s+\-*/^().]", c)})
+        bad = sorted({c for c in expr if not re.match(r"[0-9A-Za-z\s+\-*/^().,]", c)})
         raise MathParseError(f"disallowed characters: {''.join(bad)!r}")
     if _BAD_DOT.search(expr):
         raise MathParseError("'.' is only allowed inside decimal numbers")
     if _LONG_NUMBER.search(expr):
         raise MathParseError("numeric literal too long")
+    if _ADJACENT_NUMBERS.search(expr):
+        # "2009 1005 - 2" is two numbers that prose extraction ran together, never a product.
+        raise MathParseError("two numbers side by side")
     if "**" in expr:
         expr = expr.replace("**", "^")
     expr = _split_identifiers(expr)
     expr = _apply_function_conventions(expr)
     if expr.count("(") != expr.count(")"):
         raise MathParseError("unbalanced parentheses")
+    _check_commas(expr)
     return expr
+
+
+def _check_commas(expr: str) -> None:
+    """A comma may only separate the arguments of binomial / gcd / lcm (no tuples, no lists)."""
+    stack: list[bool] = []
+    for i, ch in enumerate(expr):
+        if ch == "(":
+            head = re.search(r"([A-Za-z]+)\s*$", expr[:i])
+            stack.append(bool(head) and head.group(1) in _MULTI_ARG)
+        elif ch == ")":
+            if stack:
+                stack.pop()
+        elif ch == "," and not (stack and stack[-1]):
+            raise MathParseError("comma outside a function's argument list")
 
 
 @lru_cache(maxsize=4096)

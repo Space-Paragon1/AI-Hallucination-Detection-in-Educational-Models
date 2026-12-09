@@ -3,7 +3,7 @@ PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 NPM ?= npm
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain up down clean
+.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real up down clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
@@ -61,6 +61,12 @@ reproduce: benchmark featurize baseline train evaluate report ## Everything, fro
 
 retrain: ## Fold teacher feedback into a candidate model (add PROMOTE=1 to deploy it)
 	$(PY) -m experiments.retrain_from_feedback $(if $(PROMOTE),--promote,)
+
+processbench: ## Download ProcessBench (real LLM solutions, expert labels) at a pinned revision
+	$(PY) -m experiments.external.processbench
+
+eval-real: processbench ## Evaluate on ProcessBench dev (SPLIT=pb_test for the held-out split)
+	$(PY) -m experiments.external.eval_processbench --split $(or $(SPLIT),pb_dev)
 
 # ---- containers ----
 up: ## docker compose: UI on :8080, API on :8000

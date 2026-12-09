@@ -93,3 +93,15 @@ can be rebuilt (`make baseline`). Do not use them for evaluation: they are small
   errors also include misread questions, unit errors, and confident nonsense in word problems, which
   HG-Bench does not contain.
 - All content is synthetic and contains no personal data.
+
+## External data: ProcessBench (`data/external/`, not committed)
+
+Real LLM solutions, used only for evaluation. `make processbench` downloads
+[Qwen/ProcessBench](https://huggingface.co/datasets/Qwen/ProcessBench) (Zheng et al., 2024; Apache-2.0)
+at a pinned revision and checks each file's SHA-256. It holds 3,400 solutions to GSM8K, MATH, OlympiadBench
+and Omni-MATH problems, written by several open models, each labelled by experts with the index of its
+earliest wrong step (or none). `experiments/external/processbench.py` converts them to the HG-Bench record
+format: the solution's steps are joined with blank lines; a solution counts as hallucinated if it has a wrong
+step; `first_error_step` keeps the gold index. Splits are by problem: about 30% *dev* (961 solutions, used for
+error analysis) and 70% *test* (2,439 solutions, scored once per release, aggregate only). Neither split is
+used for training. See [experiments.md](experiments.md#real-llm-solutions-processbench).

@@ -1,0 +1,290 @@
+{
+ "split": "pb_test",
+ "model_version": "1.0.0+55b6c44e958d",
+ "verifier_code_version": "55b6c44e958d",
+ "thresholds": {
+  "warn": 0.4,
+  "block": 0.7
+ },
+ "overall": {
+  "n": 2439,
+  "n_problems": 2020,
+  "error_rate": 0.6551865518655187,
+  "coverage": 0.17425174251742517,
+  "verdicts": {
+   "correct": {
+    "error": 4,
+    "correct": 40
+   },
+   "incorrect": {
+    "error": 206,
+    "correct": 105
+   },
+   "flawed_reasoning": {
+    "error": 39,
+    "correct": 31
+   },
+   "unverified": {
+    "error": 1349,
+    "correct": 665
+   }
+  },
+  "precision_error_verdict": 0.6430446194225722,
+  "precision_correct_verdict": 0.9090909090909091,
+  "recall_error_verdict": 0.15331664580725907,
+  "blocked_error": 0.6520650813516896,
+  "blocked_correct": 0.539833531510107,
+  "flagged_correct": 0.9524375743162902,
+  "auroc": 0.5575935436537051,
+  "processbench_f1": 0.069578208697191,
+  "processbench_acc_error": 0.03629536921151439,
+  "processbench_acc_correct": 0.8382877526753865,
+  "step_exact_when_flagged": 0.23673469387755103,
+  "step_not_after_gold_when_flagged": 0.3877551020408163,
+  "ci95": {
+   "auroc": [
+    0.5359795159467656,
+    0.5806734085632853
+   ],
+   "blocked_error": [
+    0.6265737213343251,
+    0.6767114124758495
+   ],
+   "blocked_correct": [
+    0.5057243656525107,
+    0.5714367068011714
+   ],
+   "flagged_correct": [
+    0.9376401309587505,
+    0.9659628335016173
+   ]
+  }
+ },
+ "subsets": {
+  "gsm8k": {
+   "n": 278,
+   "n_problems": 261,
+   "error_rate": 0.5287769784172662,
+   "coverage": 0.039568345323741004,
+   "verdicts": {
+    "correct": {
+     "error": 0,
+     "correct": 0
+    },
+    "incorrect": {
+     "error": 4,
+     "correct": 7
+    },
+    "flawed_reasoning": {
+     "error": 0,
+     "correct": 0
+    },
+    "unverified": {
+     "error": 143,
+     "correct": 124
+    }
+   },
+   "precision_error_verdict": 0.36363636363636365,
+   "precision_correct_verdict": null,
+   "recall_error_verdict": 0.027210884353741496,
+   "blocked_error": 0.3673469387755102,
+   "blocked_correct": 0.32061068702290074,
+   "flagged_correct": 1.0,
+   "auroc": 0.4842394973256478,
+   "processbench_f1": 0.013508361021842148,
+   "processbench_acc_error": 0.006802721088435374,
+   "processbench_acc_correct": 0.9465648854961832,
+   "step_exact_when_flagged": 0.25,
+   "step_not_after_gold_when_flagged": 0.25,
+   "ci95": {
+    "auroc": [
+     0.4258051078232878,
+     0.5449367359551835
+    ],
+    "blocked_error": [
+     0.2941073632250103,
+     0.441725571263448
+    ],
+    "blocked_correct": [
+     0.24211107336956522,
+     0.39568345323741005
+    ],
+    "flagged_correct": [
+     1.0,
+     1.0
+    ]
+   }
+  },
+  "math": {
+   "n": 705,
+   "n_problems": 671,
+   "error_rate": 0.5872340425531914,
+   "coverage": 0.19290780141843972,
+   "verdicts": {
+    "correct": {
+     "error": 0,
+     "correct": 28
+    },
+    "incorrect": {
+     "error": 62,
+     "correct": 28
+    },
+    "flawed_reasoning": {
+     "error": 8,
+     "correct": 10
+    },
+    "unverified": {
+     "error": 344,
+     "correct": 225
+    }
+   },
+   "precision_error_verdict": 0.6481481481481481,
+   "precision_correct_verdict": 1.0,
+   "recall_error_verdict": 0.16908212560386474,
+   "blocked_error": 0.6135265700483091,
+   "blocked_correct": 0.436426116838488,
+   "flagged_correct": 0.9037800687285223,
+   "auroc": 0.6114182313196208,
+   "processbench_f1": 0.1213332267604508,
+   "processbench_acc_error": 0.06521739130434782,
+   "processbench_acc_correct": 0.8694158075601375,
+   "step_exact_when_flagged": 0.38571428571428573,
+   "step_not_after_gold_when_flagged": 0.44285714285714284,
+   "ci95": {
+    "auroc": [
+     0.5718780005918706,
+     0.6516511338594652
+    ],
+    "blocked_error": [
+     0.5639597994159606,
+     0.6603011013137013
+    ],
+    "blocked_correct": [
+     0.3777721088435374,
+     0.4870327842888818
+    ],
+    "flagged_correct": [
+     0.8677329749103944,
+     0.9347863311494938
+    ]
+   }
+  },
+  "olympiadbench": {
+   "n": 736,
+   "n_problems": 408,
+   "error_rate": 0.6535326086956522,
+   "coverage": 0.21603260869565216,
+   "verdicts": {
+    "correct": {
+     "error": 2,
+     "correct": 6
+    },
+    "incorrect": {
+     "error": 66,
+     "correct": 54
+    },
+    "flawed_reasoning": {
+     "error": 14,
+     "correct": 17
+    },
+    "unverified": {
+     "error": 399,
+     "correct": 178
+    }
+   },
+   "precision_error_verdict": 0.5298013245033113,
+   "precision_correct_verdict": 0.75,
+   "recall_error_verdict": 0.16632016632016633,
+   "blocked_error": 0.7089397089397089,
+   "blocked_correct": 0.7294117647058823,
+   "flagged_correct": 0.9764705882352941,
+   "auroc": 0.4588072235131059,
+   "processbench_f1": 0.07115388746858015,
+   "processbench_acc_error": 0.037422037422037424,
+   "processbench_acc_correct": 0.7215686274509804,
+   "step_exact_when_flagged": 0.225,
+   "step_not_after_gold_when_flagged": 0.45,
+   "ci95": {
+    "auroc": [
+     0.4137001651984662,
+     0.49945723595979596
+    ],
+    "blocked_error": [
+     0.6619319691735318,
+     0.7479783140048885
+    ],
+    "blocked_correct": [
+     0.6745052963714222,
+     0.784825888743392
+    ],
+    "flagged_correct": [
+     0.9516098940779971,
+     0.9959016393442623
+    ]
+   }
+  },
+  "omnimath": {
+   "n": 720,
+   "n_problems": 680,
+   "error_rate": 0.7722222222222223,
+   "coverage": 0.16527777777777777,
+   "verdicts": {
+    "correct": {
+     "error": 2,
+     "correct": 6
+    },
+    "incorrect": {
+     "error": 74,
+     "correct": 16
+    },
+    "flawed_reasoning": {
+     "error": 17,
+     "correct": 4
+    },
+    "unverified": {
+     "error": 463,
+     "correct": 138
+    }
+   },
+   "precision_error_verdict": 0.8198198198198198,
+   "precision_correct_verdict": 0.75,
+   "recall_error_verdict": 0.16366906474820145,
+   "blocked_error": 0.7068345323741008,
+   "blocked_correct": 0.6036585365853658,
+   "flagged_correct": 0.9634146341463414,
+   "auroc": 0.5931797245130724,
+   "processbench_f1": 0.042129900526623756,
+   "processbench_acc_error": 0.02158273381294964,
+   "processbench_acc_correct": 0.8780487804878049,
+   "step_exact_when_flagged": 0.13186813186813187,
+   "step_not_after_gold_when_flagged": 0.2967032967032967,
+   "ci95": {
+    "auroc": [
+     0.5421658441988996,
+     0.6386224027848352
+    ],
+    "blocked_error": [
+     0.6696277643619725,
+     0.7451432148143482
+    ],
+    "blocked_correct": [
+     0.5227164157498552,
+     0.6766512706294727
+    ],
+    "flagged_correct": [
+     0.9290313036839092,
+     0.9885746569814367
+    ]
+   }
+  }
+ },
+ "problem_kinds": {
+  "unknown": 1971,
+  "simplify": 144,
+  "equation": 135,
+  "system": 96,
+  "evaluate": 89,
+  "definite_integral": 3,
+  "integral": 1
+ }
+}

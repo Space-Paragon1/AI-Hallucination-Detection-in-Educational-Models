@@ -1,4 +1,4 @@
-# Model card: Hallucination Guard risk model v1.0.0
+# Model card: Hallucination Guard risk model v1.1.0
 
 Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
 `backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
@@ -32,7 +32,7 @@ Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed ar
   labels.
 - **Out of scope**: grading student work, any high-stakes decision about a student, non-math content,
   and math outside the verified problem types (word problems, inequalities, proofs), where the output is
-  `unverified` with risk near 0.5.
+  `unverified` with risk in [0.50, 0.59] (always reviewed).
 
 ## Training data
 
@@ -52,6 +52,13 @@ Frozen first evaluation of the held-out data. The full deployed system is the mo
 | Test-OOD (n = 1,405) | 0.999 [0.997, 1.000] | 99.9% [99.4, 100] | 0.0% [0, 0] | 0.0% | 0.009 |
 | Challenge (n = 72) | 0.986 [0.957, 0.998] | 81.8% [67.7, 93.8] | 0.0% [0, 0] | 15.4% | 0.010 |
 
+**Real LLM solutions.** On 2,439 held-out ProcessBench solutions (competition math, expert labels), the
+deployed system's error verdicts are right 88.2% of the time, 2.3% of correct solutions are blocked, and no
+wrong solution is labelled `correct`. It decides only 7.8% of solutions, and the model's AUROC there is
+0.56: on real text it barely ranks answers the verifiers could not check. This is why the risk of an
+`unverified` answer is confined to [0.50, 0.59] since v1.1.0. In v1.0.0 the model extrapolated to about
+0.8 and blocked 54% of correct solutions. Details are in [results.md](results.md).
+
 With verifier evidence masked, the model's AUROC on dev is 0.52: on its own the text carries almost no
 signal (by design of the benchmark). Nearly all of the detection comes from the verifiers. The model's
 job is calibration, plus a sensible fallback when no evidence is available.
@@ -61,8 +68,8 @@ job is calibration, plus a sensible fallback when no evidence is available.
 - **False reassurance** is the costliest failure: an `allow` on a wrong answer teaches a student
   something false. Evidence bounds cap the risk of a fully verified answer at 0.25, and every *correct*
   verdict comes from re-solving the problem, not from the model. Unverifiable answers are never allowed
-  automatically: their risk is floored at 0.5, above every level's review threshold (a tested
-  guarantee).
+  automatically and never blocked: their risk is held in [0.50, 0.59], above every level's review
+  threshold and below every block threshold (a tested guarantee).
 - **False alarms** cost trust and teacher time. No correct answer in any held-out split was blocked, but
   out-of-scope correct answers are sent to review (15% of correct challenge answers).
 - **Distribution shift**: the training data is synthetic. Expect lower recall on unusual phrasing.
@@ -73,5 +80,6 @@ job is calibration, plus a sensible fallback when no evidence is available.
 ## Caveats
 
 The benchmark's error types were designed by the same developers who wrote the verifiers. The challenge
-set is small and was also written by the developers. Before relying on these numbers in a deployment,
+set is small and was also written by the developers. ProcessBench is real model output but competition
+math rather than tutoring, and the model was not trained on it. Before relying on these numbers in a deployment,
 collect teacher-labelled answers from the tutor model actually in use.

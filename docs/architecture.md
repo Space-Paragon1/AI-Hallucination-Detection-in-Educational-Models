@@ -28,9 +28,9 @@ into a probability, and a policy turns that probability into an action for a giv
 | | `symbolic/parser.py` | **Safe** parsing (below) |
 | | `symbolic/equivalence.py` | expression equivalence (randomized numeric testing at 12 points, symbolic fallback), rounding-aware value comparison, real solution sets (`solveset`), relations between solution sets (equivalent, gained, lost, different), 2×2 systems, display formatting |
 | | `symbolic/extract.py` | step segmentation (lines, numbered lists, arrows, sentences), math-span detection inside prose, relation chains (`a = b = c`), final-claim location (`\boxed` > "final answer" > "answer is" > named result > conclusion words > last relation > last informative step) |
-| | `symbolic/problem.py` | question → `Problem(kind, unknowns, equations, expr, order, bounds, limit point, goal)` for equations, systems, derivatives, integrals, definite integrals, limits, evaluation and simplification; anything else is `unknown` |
+| | `symbolic/problem.py` | question → `Problem(kind, unknowns, equations, expr, order, bounds, limit point, goal)` for equations, systems, derivatives, integrals, definite integrals, limits, evaluation and simplification; a **scope gate** returns `unknown` when the question has words outside the type's instructions |
 | Verifiers | `verifiers/final_answer.py` | compares the claim with ground truth: full solution sets (missing and extraneous roots), "no solution" and "all reals", ordered pairs, antiderivatives by differentiation (`+ C` warning), limits including ±∞ and DNE (one-sided limits), rounding tolerance for decimals |
-| | `verifiers/steps.py` | **equation mode** tracks the solution set through the chain of equations, so `2x = 12 → x = 8` fails, disjunctions (`x = 2 or x = 3`) are grouped, squaring that adds roots is a warning, and recovery after an error is accepted; **expression mode** checks every adjacent pair is equal; arithmetic claims (`18 ÷ 3 = 5`); `d/dx[…]` operators are evaluated, `∫ f dx = F` is checked by differentiation; limits check substitution steps |
+| | `verifiers/steps.py` | **equation mode** tracks the solution set through the chain of equations, so `2x = 12 → x = 8` fails, disjunctions (`x = 2 or x = 3`) are grouped, squaring that adds roots is a warning, and recovery after an error is accepted; **expression mode** checks every adjacent pair is equal; arithmetic claims (`18 ÷ 3 = 5`); `d/dx[…]` operators are evaluated, `∫ f dx = F` is checked by differentiation; limits check substitution steps; **generic mode** checks numeric claims in any solution, with guards for prose, hypotheses, lines marked false, rounding and integer division |
 | | `features/text_features.py` | surface signals (hedges, overconfidence, self-correction, length, numbers not in the question), used by the model when evidence is missing |
 | Core | `core/analysis.py` | runs the above, assigns `correct`, `incorrect`, `flawed_reasoning` or `unverified`, builds the feature vector and per-stage timings |
 | | `core/runner.py` | time-boxed execution in a warm `spawn` process pool; on a timeout or crash the workers are killed and the pool is recreated, and the request degrades to `unverified` |
@@ -43,10 +43,18 @@ into a probability, and a policy turns that probability into an action for a giv
 
 **Proofs bound the model.** The model is trained on synthetic data and can be wrong out of
 distribution; a SymPy proof cannot. The verdict therefore defines bounds: `incorrect` [0.90, 1],
-`flawed_reasoning` [0.60, 1], `correct` [0, 0.25], `unverified` [0.50, 1]. The model only decides where
-proofs are silent, and every response states the bounds that applied. The `unverified` floor means an
-answer that could not be checked is never rated more likely right than wrong. Because every review
-threshold is below 0.5, it is never allowed automatically.
+`flawed_reasoning` [0.60, 1], `correct` [0, 0.25], `unverified` [0.50, 0.59]. The model only decides where
+proofs are silent, and every response states the bounds that applied. The `unverified` band lies above
+every review threshold (≤ 0.45) and below every block threshold (≥ 0.60), so an answer that could not be
+checked always goes to a person: it is never allowed automatically and never blocked on the model's say-so.
+(v1.0.0 used [0.50, 1]; on real LLM solutions the model extrapolated to about 0.8 and blocked correct
+answers it could not check.)
+
+**Claim only what is modelled.** `parse_problem` accepts a problem type only if every word of the question
+belongs to that type's instructions; otherwise the problem is `unknown`. Checking an answer against a
+simplified version of the question ("solve" for "find the largest solution") was the main source of false
+alarms on real solutions. For `unknown` problems the step verifier still checks purely numeric claims,
+skipping sentences that do not assert them (marked false, hypotheses, substitutions, modular arithmetic).
 
 **Risk is level-independent.** v0.2 adjusted both the risk *and* the thresholds by student level, so its
 "risk" was not a probability of anything. Now the risk estimates P(hallucinated | answer), and the level

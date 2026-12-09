@@ -67,6 +67,24 @@ evaluated once, and that run is kept as `experiments/results/metrics_frozen_v1.0
 predictions). It is the source of every headline number. The errors it revealed were fixed afterwards,
 and `metrics.json` (current code) is reported separately and labelled as not held-out.
 
+## Real LLM solutions (ProcessBench)
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Download and convert | `make processbench` | `data/external/pb_dev.jsonl`, `pb_test.jsonl` (not committed) |
+| 2. Error analysis on dev | `make eval-real` | `experiments/results/processbench_pb_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split pb_test --freeze vX.Y.Z` | `experiments/results/processbench_pb_test_vX.Y.Z.json` |
+
+- The download is pinned to a dataset revision and each file's SHA-256 is checked.
+- Splits are by problem: a solution is in dev if the first 12 hex digits of the SHA-256 of its normalized
+  question, taken mod 1000, are below 300. Several solutions to one problem are never split across dev and test.
+- `--freeze` refuses to overwrite an existing file. Test is reported in aggregate only. Individual test
+  solutions are not inspected, so they cannot drive a fix.
+- Metrics: coverage (verdict other than `unverified`), precision of error verdicts, errors and correct
+  solutions blocked or flagged at the default thresholds, AUROC of the risk, and the ProcessBench F1
+  (harmonic mean of accuracy on wrong solutions, with the first wrong step located exactly, and on correct
+  solutions), with cluster-bootstrap CIs over problems.
+
 ## Feedback loop
 
 ```bash

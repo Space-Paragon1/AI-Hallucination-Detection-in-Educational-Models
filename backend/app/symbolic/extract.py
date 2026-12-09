@@ -46,6 +46,8 @@ def _strip_word(word: str) -> tuple[str, bool]:
     ends = False
     w = word.strip("\"“”")
     while w and w[-1] in ",;:!?.":
+        if w[-1] == "!" and len(w) > 1 and w[-2] in "0123456789)":
+            break  # "5!" may be a factorial the normalizer could not place: keep it so parsing fails
         ends = True
         w = w[:-1]
     return w.lstrip(",;:!?\"'"), ends
@@ -71,6 +73,9 @@ def _letters_ok(run: str) -> bool:
     return singles <= 2
 
 
+# Function names that are also English words count as math only when called: floor(x), not "the floor".
+_WORDLIKE_FUNCTIONS = {"floor", "ceiling", "ceil", "factorial", "binomial", "gcd", "lcm"}
+
 _CONTRACTION = re.compile(r"^[A-Za-z]+'(?:m|s|t|re|ve|ll|d)$", re.I)
 
 
@@ -86,6 +91,8 @@ def is_mathy(word: str) -> bool:
     if re.fullmatch(r"[-=]{2,}|\.+", word):
         return False
     runs = re.findall(r"[A-Za-z]+", word)
+    if any(r.lower() in _WORDLIKE_FUNCTIONS and not re.search(r.lower() + r"\s*\(", word.lower()) for r in runs):
+        return False  # "the floor", "ceiling" in prose; floor(x) only as a call
     return not (runs and not all(_letters_ok(r) for r in runs))
 
 
@@ -139,14 +146,21 @@ class Chain:
     approximate: list[bool] = field(default_factory=list)
 
 
-def split_steps(answer: str) -> list[str]:
-    """Split a normalized answer into steps (lines, arrows, sentences)."""
-    steps: list[str] = []
-    lines = re.split(r"\n+", answer)
+def _steps_with_paragraphs(answer: str) -> list[tuple[str, int]]:
+    """Steps of a normalized answer, each with the index of the paragraph (blank-line block) it is in."""
+    parts = re.split(r"(\n\s*)", answer)
+    lines: list[tuple[str, int]] = []
+    paragraph = 0
+    for i, part in enumerate(parts):
+        if i % 2:
+            paragraph += part.count("\n") >= 2
+        else:
+            lines.append((part, paragraph))
     # "1. ...", "2. ..." is a numbered list only if there are several such lines; a lone
     # "84. I'm fairly confident" is a bare answer followed by a sentence.
-    numbered_list = sum(1 for ln in lines if _NUMBERED_MARKER.match(ln)) >= 2
-    for line in lines:
+    numbered_list = sum(1 for ln, _ in lines if _NUMBERED_MARKER.match(ln)) >= 2
+    steps: list[tuple[str, int]] = []
+    for line, para in lines:
         line = _LIST_MARKER.sub("", line)
         if numbered_list:
             line = _NUMBERED_MARKER.sub("", line)
@@ -158,8 +172,22 @@ def split_steps(answer: str) -> list[str]:
             for sentence in re.split(r"(?<=[.!?])\s+(?=\S)", piece):
                 sentence = sentence.strip()
                 if sentence:
-                    steps.append(sentence)
+                    steps.append((sentence, para))
     return steps
+
+
+def split_steps(answer: str) -> list[str]:
+    """Split a normalized answer into steps (lines, arrows, sentences)."""
+    return [s for s, _ in _steps_with_paragraphs(answer)]
+
+
+def step_paragraphs(answer: str) -> list[str]:
+    """For each step of ``split_steps(answer)``, the full text of the paragraph it belongs to."""
+    steps = _steps_with_paragraphs(answer)
+    blocks: dict[int, list[str]] = {}
+    for text, para in steps:
+        blocks.setdefault(para, []).append(text)
+    return [" ".join(blocks[para]) for _, para in steps]
 
 
 # A number that is not a percentage ("100% sure"), a relation, infinity, or a DNE claim.

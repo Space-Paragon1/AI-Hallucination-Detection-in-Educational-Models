@@ -30,7 +30,7 @@ from backend.app.symbolic.equivalence import (
     to_complex,
     values_match,
 )
-from backend.app.symbolic.extract import Chain, extract_chains, split_steps
+from backend.app.symbolic.extract import Chain, extract_chains, split_steps, step_paragraphs
 from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.parser import MathParseError, parse_math
 from backend.app.symbolic.problem import Problem
@@ -142,15 +142,157 @@ def _numbers_equal(a: sp.Expr, b: sp.Expr, approximate: bool, b_text: str) -> bo
     m = re.findall(r"\d\.(\d+)", b_text)
     if approximate or m:
         decimals = len(m[-1]) if m else 2
-    return values_match(a, b, decimals)
+    ok = values_match(a, b, decimals)
+    if ok is False and decimals is not None:
+        # A decimal claim within 0.1% is an approximation, not an error (504.67 / 50.82 = 9.934).
+        va, vb = to_complex(a), to_complex(b)
+        if va is not None and vb is not None and abs(va - vb) <= 1e-3 * abs(va):
+            return True
+    return ok
 
 
-_DISJUNCTION = re.compile(r"=[^=]*\b(?:or|and)\b[^=]*=|=\s*-?[\w.]+\s*,\s*[a-z]\s*=", re.I)
+# ---------------------------------------------------------------------------
+# Any problem: numeric claims only
+# ---------------------------------------------------------------------------
+# For questions the verifiers do not understand, the only claims checked are purely numeric ones
+# ("12 x 5 = 50"): they are true or false whatever the problem is about. The guards below keep prose
+# from being read as a numeric claim, each one learned from a false alarm on real model output:
+#   - one side must contain an operation: "6 = 45" is usually a truncated "g ∇ 6 = 45";
+#   - the relation must start a clause: "3 times 4 + 2 = 14" must not become "4 + 2 = 14";
+#   - the claim must end there: "= 50%" or "= 3!" are not the number written;
+#   - modular and rounding contexts are skipped: "17 ÷ 5 = 3 remainder 2", "units digit ... = 8";
+#   - an integer next to the true value is a rounding, not an error: "1000 / 3 = 333 boxes".
+
+_MODULAR_CONTEXT = re.compile(
+    r"remainder|\bmod(?:ulo)?\b|≡|congruen|\b(?:units?|last|ones|tens)\s+digits?|\bbase\b|divisib|\bfloor\b|\bceil"
+    r"|⌊|⌈|\bround(?:ed|ing)?\b|nearest|integer\s+part|percent|%",
+    re.I,
+)
+_OPERATOR_WORDS = {
+    "times", "plus", "minus", "divided", "by", "over", "of", "and", "multiplied", "squared", "cubed", "power",
+    "root", "than", "to", "mod", "modulo", "choose", "nabla", "star", "circ", "oplus", "otimes", "diamond", "ast",
+    "bullet", "dagger", "op", "with", "from", "at",
+}
+_HAS_OPERATION = re.compile(r"(?<=[\w).])\s*[-+*/^]|[a-z]{2,}\s*\(")
+# What follows the relation continues it: "= 50%", "= 3!", "= 2 * 5 sin(t)", "= 1/2 + ... \\ + 1/42".
+_TRUNCATED_RIGHT = re.compile(r"^\s*(?:\\\\\s*)?(?:[%!^°'(\d+\-*/]|\.\d|[^\x00-\x7f]|(?:sin|cos|tan|log|ln|sqrt|exp|pi)\b|[A-Za-z]\b)")
+_NUMERIC_NAMES = re.compile(r"\b(?:sqrt|sin|cos|tan|log|ln|exp|pi|e|abs|factorial|binomial|gcd|lcm|floor|ceiling|ceil)\b")
+# "4sqrt(3) / 6sqrt(3)": does the implicit product bind tighter than "/"? Ambiguous, so not checked.
+_AMBIGUOUS_DIVISION = re.compile(r"/\s*\d+(?:\.\d+)?\s*[A-Za-z(]")
+# Hypotheses and tests: "we get 0 + 14 * 71 = 999 ... Since 994 is less than 999".
+_HYPOTHETICAL = re.compile(r"\b(?:suppose|assum\w*|if\s+we|whether|would|try\w*|guess\w*|hypothes\w*|less\s+than|greater\s+than)\b", re.I)
+
+
+def _clause_bounds_ok(step_text: str, span: str) -> bool:
+    pos = step_text.find(span)
+    if pos < 0:
+        return False
+    before = step_text[:pos].rstrip()
+    if before and before[-1] not in ":;,.(=":
+        word = re.search(r"([A-Za-z]+)$", before)
+        if not word or len(word.group(1)) < 2 or word.group(1).lower() in _OPERATOR_WORDS:
+            return False
+    return not _TRUNCATED_RIGHT.match(step_text[pos + len(span) :])
+
+
+def _numeric_value(text: str) -> sp.Expr | None:
+    t = text.strip()
+    # A side that starts with a binary operator, or a list bullet ("- 48 - 2"), was cut from a longer expression.
+    if not t or t[0] in "+*/^" or re.match(r"-\s", t):
+        return None
+    # Letters that are not numeric functions mean unknowns, even when they cancel (f(6)/f(3), 0*x).
+    if re.search(r"[A-Za-z]", _NUMERIC_NAMES.sub("", t)) or _AMBIGUOUS_DIVISION.search(t):
+        return None
+    try:
+        expr = parse_math(t)
+    except MathParseError:
+        return None
+    return None if expr.free_symbols else expr
+
+
+def _numeric_claim(a: sp.Expr, b: sp.Expr, b_text: str, approximate: bool) -> bool | None:
+    va, vb = to_complex(a), to_complex(b)
+    if va is None or vb is None or abs(va.imag) > 1e-9 or abs(vb.imag) > 1e-9:
+        return None
+    va, vb = va.real, vb.real
+    if abs(va - vb) <= 1e-9 * max(1.0, abs(va)):
+        return True
+    decimals = re.findall(r"\d\.(\d+)", b_text)
+    if approximate or decimals:
+        places = len(decimals[-1]) if decimals else 2
+        return abs(va - vb) <= max(0.51 * 10 ** (-places), 1e-3 * abs(va))
+    if float(vb).is_integer() and not float(va).is_integer() and vb in (float(sp.floor(va)), float(sp.ceiling(va))):
+        return None
+    return False
+
+
+def _display_value(a: sp.Expr) -> str:
+    r = sp.nsimplify(a)
+    if isinstance(r, sp.Rational) and r.q > 1000:
+        return f"{float(a):.6g}"
+    return pretty(r)
+
+
+def verify_arithmetic(answer: str, question: str) -> StepReport:
+    """Check only the purely numeric claims of an answer (for problems no verifier understands)."""
+    chains = extract_chains(answer)
+    checks: list[Check] = []
+    verified: set[int] = set()
+    failed: set[int] = set()
+    n_checked = 0
+    if _MODULAR_CONTEXT.search(question):
+        return StepReport(checks, verified, failed, len(chains), 0)
+    step_texts = split_steps(normalize_text(answer))
+    for chain in chains:
+        # Guards apply to the sentence the relation is in; on ProcessBench dev, paragraph-wide guards
+        # removed true detections without removing any additional false alarm.
+        step_text = step_texts[chain.step] if chain.step < len(step_texts) else ""
+        if (
+            _MODULAR_CONTEXT.search(step_text)
+            or _STATED_FALSE.search(step_text)
+            or _SUBSTITUTION.search(step_text)
+            or _HYPOTHETICAL.search(step_text)
+            or not _clause_bounds_ok(step_text, chain.text)
+        ):
+            continue
+        values = [_numeric_value(t) for t in chain.sides]
+        for i in range(len(values) - 1):
+            a, b = values[i], values[i + 1]
+            if a is None or b is None:
+                continue
+            if not (_HAS_OPERATION.search(chain.sides[i].strip()) or _HAS_OPERATION.search(chain.sides[i + 1].strip())):
+                continue
+            n_checked += 1
+            approx = chain.approximate[i] if i < len(chain.approximate) else False
+            ok = _numeric_claim(a, b, chain.sides[i + 1], approx)
+            if ok is False:
+                expected = _display_value(a)
+                failed.add(chain.step)
+                checks.append(
+                    Check("arithmetic", FAIL, f"Arithmetic error: {chain.sides[i]} = {expected}, not {chain.sides[i + 1]}.", step=chain.step, expected=expected, observed=chain.sides[i + 1])
+                )
+                break  # the rest of this chain builds on the wrong value
+            if ok:
+                verified.add(chain.step)
+    return StepReport(checks, verified - failed, failed, len(chains), n_checked)
+
+
+# Relations written down in order to be rejected, and steps that substitute into rather than transform.
+_STATED_FALSE = re.compile(
+    r"\((?:false|incorrect|not\s+true|invalid)\)|\b(?:false|contradiction|impossible|extraneous|not\s+(?:a\s+)?(?:valid|true)|"
+    r"does\s*n[o']t\s+(?:satisfy|work|hold|equal|equate)|is\s*n[o']t\s+(?:a\s+solution|equal|true)|reject|discard)\b|≠|✗|❌",
+    re.I,
+)
+_SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*)\b", re.I)
 
 
 def verify_steps(problem: Problem, answer: str) -> StepReport:
+    if problem.kind == "unknown":
+        return verify_arithmetic(answer, problem.raw)
     chains = extract_chains(answer)
-    step_texts = split_steps(normalize_text(answer))
+    normalized = normalize_text(answer)
+    step_texts = split_steps(normalized)
+    paragraphs = step_paragraphs(normalized)
     checks: list[Check] = []
     verified: set[int] = set()
     failed: set[int] = set()
@@ -224,6 +366,9 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
     valid_anchor: SolutionSet | None = equations[0][0] if equations else None
 
     for chain in chains:
+        step_text = step_texts[chain.step] if chain.step < len(step_texts) else ""
+        if _STATED_FALSE.search(paragraphs[chain.step] if chain.step < len(paragraphs) else step_text):
+            continue  # "2 + 1 = 1 (False)": written down to be rejected, not claimed
         operator_chain = any(_DERIV_OP.search(t) or t.lstrip().startswith("∫") for t in chain.sides)
         sides = [_parse_integral_side(t, problem) or _Side(t, _parse_side(t, problem, operator_chain)) for t in chain.sides]
         has_var = [s.expr is not None and bool(s.expr.free_symbols & {sp.Symbol(n) for n in letters}) for s in sides]
@@ -235,6 +380,8 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
                 rewrite = has_var[i] and has_var[i + 1] and len(sides) >= 3 and i < len(sides) - 2
                 if both_numeric or rewrite:
                     holds(sides, chain, i)
+            if _SUBSTITUTION.search(step_text):
+                continue  # "substitute x = 6 into the original equation": a check, not a transformation
             first = next((s for s, hv in zip(sides, has_var, strict=True) if hv), None)
             last = sides[-1]
             if first is None or last.expr is None or first is last:
@@ -260,12 +407,10 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
                 relation = "equivalent"  # "x ≈ 0.333" for x = 1/3
             if relation != "equivalent" and valid_anchor is not None and relate_solution_sets(valid_anchor, current) == "equivalent":
                 relation = "equivalent"  # recovers from an earlier error ("x = 8 -> x = 6")
-            same_step_disjunction = (
-                pending_or and pending_or[-1][1] == chain.step
-            ) or _DISJUNCTION.search(step_texts[chain.step] if chain.step < len(step_texts) else "")
-            if relation == "lost" and current.kind == "finite" and same_step_disjunction:
-                # "x = 2 or x = 3": accumulate a disjunction (within one step) before judging.
-                if pending_or and pending_or[-1][1] != chain.step:
+            if relation == "lost" and current.kind == "finite":
+                # "x = 2 or x = 3", or one case per line ("x - 6 = 0 -> x = 6" then "x - 3 = 0 -> x = 3"):
+                # accumulate the cases before judging; a root is lost only if the enumeration ends without it.
+                if pending_or and chain.step - pending_or[-1][1] > 1:
                     _flush_lost(pending_or, prev_set, prev_text, var, fail)
                     pending_or = []
                 pending_or.append((current, chain.step, chain.text))
@@ -285,8 +430,9 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
                 verified.add(chain.step)
                 valid_anchor = current
             elif relation == "gained":
-                step_text = step_texts[chain.step] if chain.step < len(step_texts) else ""
-                if re.search(r"squar|multipl", step_text, re.I):
+                # Squaring is often announced on the line before the equation it produces.
+                context = " ".join(step_texts[max(0, chain.step - 1) : chain.step + 1])
+                if re.search(r"squar|multipl", context, re.I):
                     checks.append(Check("step", WARN, f"{chain.text} has more solutions than {prev_text}; extra solutions must be checked.", step=chain.step))
                 else:
                     fail(
@@ -324,12 +470,15 @@ def _approx_same(a: SolutionSet, b: SolutionSet, text: str) -> bool:
     return all(values_match(vb, va, decimals) for va, vb in zip(a.values, b.values, strict=True))
 
 
+LOST_ROOTS = "Solutions were lost after"
+
+
 def _flush_lost(pending, prev_set, prev_text, var, fail) -> None:
     union = _union([p[0] for p in pending])
     step = pending[0][1]
     fail(
         "step",
-        f"Solutions were lost after {prev_text}: expected {prev_set.describe(var)}, got {union.describe(var)}.",
+        f"{LOST_ROOTS} {prev_text}: expected {prev_set.describe(var)}, got {union.describe(var)}.",
         step,
         prev_set.describe(var),
         union.describe(var),

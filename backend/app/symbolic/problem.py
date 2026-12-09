@@ -22,8 +22,14 @@ from functools import lru_cache
 import sympy as sp
 
 from backend.app.symbolic.extract import extract_math_spans
-from backend.app.symbolic.normalize import normalize_text
-from backend.app.symbolic.parser import MathParseError, parse_math, parse_relation
+from backend.app.symbolic.normalize import normalize_text, strip_trailing_punctuation
+from backend.app.symbolic.parser import (
+    CONSTANTS,
+    FUNCTIONS,
+    MathParseError,
+    parse_math,
+    parse_relation,
+)
 
 CALCULUS_KINDS = {"derivative", "integral", "definite_integral", "limit"}
 ALGEBRA_KINDS = {"equation", "system", "simplify"}
@@ -69,13 +75,13 @@ class Problem:
 
 _WRT = r"(?:\s+(?:with\s+respect\s+to|w\.?r\.?t\.?)\s+(?P<v>[a-z]))?"
 _TRAILING_PROSE = re.compile(
-    r"\s*(?:[?.!]|,?\s+(?:and|then|please|show|explain|giving|using|by|for\s+all|where)\b.*)$", re.I
+    r"\s*(?:[?.]|(?<![0-9)])!|,?\s+(?:and|then|please|show|explain|giving|using|by|for\s+all|where)\b.*)$", re.I
 )
 
 
 def _clean_expr_text(text: str) -> str:
     text = text.strip()
-    text = _TRAILING_PROSE.sub("", text).strip().rstrip(".,;:?!")
+    text = strip_trailing_punctuation(_TRAILING_PROSE.sub("", text).strip())
     # f(x) = ..., y = ...  -> right-hand side
     m = re.match(r"^(?:[a-zA-Z]\s*\(\s*[a-z]\s*\)|y)\s*=\s*(.+)$", text)
     if m:
@@ -111,7 +117,12 @@ def _symbol_for(expr: sp.Expr, preferred: str | None) -> sp.Symbol | None:
 
 
 def _parse_point(text: str) -> tuple[sp.Expr, str]:
-    text = text.strip().rstrip(".,;:?!)}")
+    text = text.strip()
+    while True:  # trailing punctuation and closing brackets, but never a factorial "!"
+        trimmed = strip_trailing_punctuation(text).rstrip(")}")
+        if trimmed == text:
+            break
+        text = trimmed
     direction = "+-"
     m = re.match(r"^(.*?)\s*\^?\s*\(?\s*([+-])\s*\)?$", text)
     if m and m.group(1) and not re.fullmatch(r"[+-]?\s*oo", text.replace(" ", "")):
@@ -350,12 +361,69 @@ def parse_problem(question: str) -> Problem:
     q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
     if not q:
         return Problem("unknown", raw=question, note="empty question")
-    for parser in (_parse_limit, _parse_integral, _parse_derivative):
+    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_equations, _parse_evaluate):
         problem = parser(q)
         if problem is not None:
-            return problem
-    for parser in (_parse_equations, _parse_evaluate):
-        problem = parser(q)
-        if problem is not None:
-            return problem
+            return _scope_gate(problem, q)
     return Problem("unknown", raw=q, note="unsupported problem type")
+
+
+# ---------------------------------------------------------------------------
+# Scope gate
+# ---------------------------------------------------------------------------
+# A verifier that solves the wrong problem is worse than one that abstains: it blocks correct answers
+# and approves wrong ones with the authority of a proof. So a parsed problem is accepted only if every
+# prose word of the question belongs to the instruction vocabulary of its kind. Anything else ("the
+# minimum value of", "in the interval", "Let T = 3", "the product of x and y", a story) is a condition
+# the verifier does not model, and the question is reported as unsupported.
+
+_MATH_WORDS = {*FUNCTIONS, *CONSTANTS, "lim", "infinity", "inf", "infty"}
+_COMMON_WORDS = {
+    "the", "an", "of", "find", "what", "is", "compute", "calculate", "evaluate", "determine", "value",
+    "please", "exact", "answer", "give", "your", "and", "express", "simplest", "form",
+}
+_KIND_WORDS = {
+    "equation": {"solve", "for", "if", "all", "real", "solution", "solutions", "root", "roots", "satisfies",
+                 "satisfy", "equation", "values", "numbers", "number", "which", "that", "following", "over"},
+    "system": {"solve", "for", "if", "system", "equations", "following", "solution", "pair", "ordered", "values",
+               "simultaneous", "simultaneously", "linear", "satisfy", "satisfies", "both", "that", "which"},
+    "derivative": {"derivative", "derivatives", "differentiate", "with", "respect", "to", "for", "if", "where",
+                   "given", "first", "second", "third", "order", "at", "function", "when"},
+    "integral": {"integral", "integrate", "antiderivative", "indefinite", "with", "respect", "to", "for", "if",
+                 "where", "given", "function", "general"},
+    "definite_integral": {"integral", "integrate", "definite", "from", "to", "with", "respect", "over", "between",
+                          "on", "for", "if", "where", "given", "function"},
+    "limit": {"limit", "as", "approaches", "goes", "tends", "to", "when", "from", "left", "right", "negative",
+              "positive", "function"},
+    "evaluate": {"evaluate", "simplify", "expression", "numerical", "following"},
+    "simplify": {"simplify", "expand", "factor", "completely", "fully", "expression", "following", "multiply",
+                 "out"},
+}
+_EQUATION_SIGN = re.compile(r"(?<![<>!])=(?!=)")
+_LETTERS_ONLY = re.compile(r"[\s(),]*(?:\b[a-zA-Z]\b[\s(),]*)+")
+
+
+def unmodelled_words(kind: str, normalized_question: str) -> list[str]:
+    """Prose words of the question that the verifier for ``kind`` does not understand."""
+    allowed = _COMMON_WORDS | _KIND_WORDS.get(kind, set())
+    words = {w.lower() for w in re.findall(r"[A-Za-z]{2,}", normalized_question)}
+    return sorted(w for w in words if w not in allowed and w not in _MATH_WORDS and not re.fullmatch(r"d[a-z]", w))
+
+
+def _scope_gate(problem: Problem, q: str) -> Problem:
+    if problem.kind == "unknown":
+        return problem
+    extra = unmodelled_words(problem.kind, q)
+    if extra:
+        return Problem("unknown", raw=q, note="question has conditions the verifier does not model: " + ", ".join(extra[:6]))
+    if problem.kind in ("equation", "system"):
+        # "If x = 3, what is x^2 + 1?" is an evaluation, not the equation x = 3.
+        stray = [s for s in extract_math_spans(q) if not _EQUATION_SIGN.search(s) and not _LETTERS_ONLY.fullmatch(s)]
+        if stray:
+            return Problem("unknown", raw=q, note=f"question uses expressions outside its equations: {stray[0]}")
+    symbols: set[sp.Symbol] = set(problem.expr.free_symbols) if problem.expr is not None else set()
+    for lhs, rhs in problem.equations:
+        symbols |= (lhs - rhs).free_symbols
+    if sp.Symbol("i") in symbols and problem.variable != sp.Symbol("i"):
+        return Problem("unknown", raw=q, note="complex numbers are not supported")
+    return problem

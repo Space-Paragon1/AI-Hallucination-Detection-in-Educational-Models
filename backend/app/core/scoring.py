@@ -16,10 +16,15 @@ verdict             bounds      rationale
 incorrect           [0.90, 1]   final claim contradicts the computed ground truth
 flawed_reasoning    [0.60, 1]   right result, but a step or calculation is invalid
 correct             [0, 0.25]   final claim verified and no step failed
-unverified          [0.50, 1]   no proof either way: the model decides, but an answer that could
-                                not be checked is never rated more likely right than wrong, so it
-                                always reaches at least "review" (every review threshold is < 0.5)
+unverified          [0.50, 0.59] no proof either way: always "review", never "allow" or "block"
 ==================  ==========  ===============================================
+
+Why unverified is pinned to review: an answer that could not be checked must not be rated more
+likely right than wrong (every review threshold is <= 0.45), and nothing but a proof may block it
+(every block threshold is >= 0.60). Without evidence the model has only surface-text features, which
+carry no measurable signal on any held-out set (AUROC 0.43-0.53), and on real tutor output they are
+far outside their training range: on ProcessBench dev the unclipped model put unverifiable answers at a
+median risk of 0.83, which would have blocked half of all correct answers.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ EVIDENCE_BOUNDS: dict[str, tuple[float, float]] = {
     "incorrect": (0.90, 1.00),
     "flawed_reasoning": (0.60, 1.00),
     "correct": (0.00, 0.25),
-    "unverified": (0.50, 1.00),
+    "unverified": (0.50, 0.59),
 }
 
 # Used when no trained model is available (fresh checkout without models/, or a corrupt file).

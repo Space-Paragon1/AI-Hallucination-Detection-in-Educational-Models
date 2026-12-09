@@ -39,8 +39,30 @@ Read these with three caveats, all spelled out in the results doc:
   numbers show the verifiers handle these problem types across notations. They do not show every tutor
   answer is covered.
 - **Out-of-scope problems** (word problems, inequalities, geometry) come back `unverified`. They are
-  sent to review (risk ≈ 0.5) and never auto-approved, but they are not detected either. That is why
-  Challenge recall is 82%, not 100%.
+  sent to review (risk 0.50-0.59) and never auto-approved or blocked, but they are not detected either.
+  That is why Challenge recall is 82%, not 100%.
+
+### Real LLM solutions (ProcessBench)
+
+HG-Bench covers the problem types the verifiers were built for. To see what happens on real model output,
+the guard is also scored on [ProcessBench](https://huggingface.co/datasets/Qwen/ProcessBench): 3,400
+solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH problems, with expert labels for
+the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
+once per release and frozen.
+
+| ProcessBench test (held-out) | v1.0.0 | **v1.1.0** |
+|---|---|---|
+| Error verdicts that are right | 64.3% | **88.2%** |
+| Correct solutions blocked | 54.0% | **2.3%** |
+| Wrong solutions approved as `correct` | 4 | **0** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% |
+| Solutions the verifiers could decide | 17.4% | 7.8% |
+
+¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
+
+Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
+proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
+is right 88% of the time. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
 
 ## Quick start
 
@@ -111,9 +133,16 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Indefinite integrals | wrong antiderivative (checked by differentiation), missing `+ C` (warning) |
 | Definite integrals | wrong value, swapped bounds |
 | Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
+| Numeric claims in **any** solution, including problems it cannot solve | `12 × 7 = 74` in a word problem, `C(10, 3) = 130`, `5! = 100` |
 
-Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`), with
-Unicode math (`x²`, `−`, `÷`, `√`). Steps can be on separate lines, joined with arrows, numbered, or written as prose.
+Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`, `\binom`,
+`n!`, `\lfloor`), with Unicode math (`x²`, `−`, `÷`, `√`). Steps can be on separate lines, joined with arrows,
+numbered, or written as prose.
+
+A problem is only claimed when every condition in it is modelled: "find the sum of the positive solutions"
+is not reduced to "solve", so the guard never checks an answer against the wrong question. Numeric claims
+that the writer does not assert (lines marked false, tested hypotheses, substitution checks) and modular
+arithmetic are skipped.
 
 ## How it works
 
@@ -147,6 +176,7 @@ More detail: [architecture](docs/architecture.md) · [benchmark datasheet](docs/
 
 ```bash
 make reproduce   # benchmark → verification → v0.2 baseline → train → evaluate → docs/results.md
+make eval-real   # download ProcessBench (pinned, hash-checked) and score the dev split
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -161,7 +191,9 @@ backend/models/     risk_model.json (portable model, versioned)
 data/benchmark/     HG-Bench splits + manifest (hashes, leakage audit)
 data/challenge/     72 hand-written tutor answers
 data/legacy/        v0.2 datasets and generators, kept for the baseline
+data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
+experiments/external/  ProcessBench conversion and held-out evaluation
 frontend/           React + Vite reviewer console (single + batch, history, feedback)
 docs/               results, architecture, datasheet, model card, technical report
 tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
@@ -170,9 +202,13 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 ## Limitations
 
 - **Scope**: word problems, inequalities, trigonometric equations with infinitely many solutions,
-  matrices and proofs are not verified.
-- **Synthetic evaluation**: HG-Bench errors model common misconceptions, but they are generated. The
-  next step is human-labelled answers from production tutor models. The feedback endpoint and
+  counting, geometry, matrices and proofs are not verified beyond their arithmetic. On real competition
+  solutions (ProcessBench) the verifiers decide about 8% of solutions and catch about 9% of errors; the
+  rest go to review.
+- **Risk score off-distribution**: the model was trained on synthetic answers. On real solutions it
+  barely ranks unverified answers (AUROC 0.56), so the verdict, not the score, carries the signal there.
+- **Evaluation data**: HG-Bench is generated and ProcessBench is competition math, not tutoring. The
+  next step is teacher-labelled answers from the tutor model actually deployed. The feedback endpoint and
   `make retrain` exist for that.
 - **Extraction heuristics**: an unusually phrased final answer can be missed. This yields `unverified`
   (review), never a false `correct`.
