@@ -126,9 +126,15 @@ def test_generic_mode_skips_modular_problems():
     assert analyze("Find the remainder when 17 is divided by 5.", "17 = 2 (mod 5), and 3 * 4 = 2 mod 5.").verdict == "unverified"
 
 
-def test_floor_like_integer_claims_are_inconclusive():
-    # "100 / 7 = 14" is how people write integer division; it is not flagged.
+def test_integer_division_is_exempt_only_with_whole_count_language():
+    # "100 / 7 = 14 full boxes" is integer division; a bare "2250 / 360 = 6" is an arithmetic error.
     assert analyze(WORD_PROBLEM, "There are 100 / 7 = 14 full boxes.").verdict == "unverified"
+    assert analyze(WORD_PROBLEM, "She makes 2250 / 360 = 6 full boxes with 90 left.").verdict == "unverified"
+    assert analyze(WORD_PROBLEM, "So the total is 2250 / 360 = 6.").verdict == "flawed_reasoning"
+
+
+def test_claims_the_writer_disowns_are_not_flagged():
+    assert analyze(WORD_PROBLEM, "This gives 1/8 = 1 which is not correct as written, so we start over.").verdict == "unverified"
 
 
 # --- Equation steps: case enumeration is not a lost root --------------------------------------
@@ -142,6 +148,26 @@ def test_case_enumeration_across_lines_is_not_a_lost_root():
 def test_really_lost_root_is_still_reported():
     answer = "(x - 6)(x - 3) = 0\nso x = 3."
     assert analyze("Solve x^2 - 9x + 18 = 0.", answer).verdict == "incorrect"
+
+
+# --- Display ------------------------------------------------------------------------------------
+
+
+def test_pretty_reads_like_a_textbook_and_round_trips():
+    import sympy as sp
+
+    from backend.app.symbolic.equivalence import pretty
+
+    x = sp.Symbol("x")
+    cases = {
+        x * (x * sp.cos(x) + 2 * sp.sin(x)): "x(x cos(x) + 2 sin(x))",
+        2 * sp.sin(x): "2 sin(x)",
+        x**2 * sp.cos(x) + 2 * x * sp.sin(x): "x^2 cos(x) + 2x sin(x)",
+        (x + 1) * (x - 2): "(x - 2)(x + 1)",
+    }
+    for expr, text in cases.items():
+        assert pretty(expr) == text
+        assert sp.simplify(parse_math(text) - expr) == 0
 
 
 # --- Paragraphs --------------------------------------------------------------------------------

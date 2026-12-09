@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ACTIONS, STEP_STATUS, VERDICTS, featureName, featureValue, pct } from "../lib/format.js";
+import { ACTIONS, STEP_STATUS, VERDICTS, answerRows, featureName, featureValue, pct } from "../lib/format.js";
 import Feedback from "./Feedback.jsx";
 import RiskMeter from "./RiskMeter.jsx";
 
@@ -21,22 +21,16 @@ function VerdictBanner({ result }) {
 }
 
 function Correction({ result }) {
-  if (!result.correction && !result.claimed) return null;
-  const wrong = result.verdict === "incorrect";
+  const rows = answerRows(result);
+  if (!rows.length) return null;
   return (
     <dl className="correction">
-      {result.claimed && (
-        <div>
-          <dt>Answer claims</dt>
-          <dd className={wrong ? "claimed-wrong" : undefined}>{result.claimed}</dd>
+      {rows.map((row) => (
+        <div key={row.label}>
+          <dt>{row.label}</dt>
+          <dd className={row.className}>{row.value}</dd>
         </div>
-      )}
-      {result.correction && (
-        <div>
-          <dt>Verified answer</dt>
-          <dd className="verified">{result.correction}</dd>
-        </div>
-      )}
+      ))}
     </dl>
   );
 }

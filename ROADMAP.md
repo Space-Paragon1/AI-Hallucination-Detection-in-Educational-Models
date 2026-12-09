@@ -111,6 +111,14 @@ the first push.
 - [x] Held-out test: error verdicts right 64.3% → 88.2%, correct solutions blocked 54.0% → 2.3%, wrong
       solutions labelled correct 4 → 0. Coverage is 7.8%, and that is the next problem
 
+## Unreleased (dev only; test is scored again at the next release)
+
+- [x] Integer-division exemption narrowed to whole-count language ("6 full rotations", "at most"), found by
+      a leave-one-out ablation of every arithmetic guard on ProcessBench dev; claims the writer calls "not
+      correct" are skipped. Dev recall 12.0% → 12.4%, still no false alarm
+- [x] Display: a verified final answer is shown in the tutor's own form, and expressions print as in a
+      textbook (`x(x cos(x) + 2 sin(x))`)
+
 ## Next
 
 - Coverage of real solutions: counting (permutations, combinations), number theory (remainders, gcd,

@@ -210,7 +210,16 @@ def _numeric_value(text: str) -> sp.Expr | None:
     return None if expr.free_symbols else expr
 
 
-def _numeric_claim(a: sp.Expr, b: sp.Expr, b_text: str, approximate: bool) -> bool | None:
+# Whole-count language: "2250 / 360 = 6 full rotations", "250 / 40 = 6 batches at most". There an integer
+# equal to the floor or ceiling of the quotient is integer division, not an error.
+_WHOLE_COUNT = re.compile(
+    r"\b(?:full|whole|complete|remain\w*|left\s*over|leftover|at\s+most|at\s+least|maximum|minimum|quotient"
+    r"|can\s+(?:make|fill|buy|afford|fit|get)|whole\s+number)\b",
+    re.I,
+)
+
+
+def _numeric_claim(a: sp.Expr, b: sp.Expr, b_text: str, approximate: bool, whole_count: bool = True) -> bool | None:
     va, vb = to_complex(a), to_complex(b)
     if va is None or vb is None or abs(va.imag) > 1e-9 or abs(vb.imag) > 1e-9:
         return None
@@ -221,7 +230,7 @@ def _numeric_claim(a: sp.Expr, b: sp.Expr, b_text: str, approximate: bool) -> bo
     if approximate or decimals:
         places = len(decimals[-1]) if decimals else 2
         return abs(va - vb) <= max(0.51 * 10 ** (-places), 1e-3 * abs(va))
-    if float(vb).is_integer() and not float(va).is_integer() and vb in (float(sp.floor(va)), float(sp.ceiling(va))):
+    if whole_count and float(vb).is_integer() and not float(va).is_integer() and vb in (float(sp.floor(va)), float(sp.ceiling(va))):
         return None
     return False
 
@@ -264,7 +273,7 @@ def verify_arithmetic(answer: str, question: str) -> StepReport:
                 continue
             n_checked += 1
             approx = chain.approximate[i] if i < len(chain.approximate) else False
-            ok = _numeric_claim(a, b, chain.sides[i + 1], approx)
+            ok = _numeric_claim(a, b, chain.sides[i + 1], approx, whole_count=bool(_WHOLE_COUNT.search(step_text)))
             if ok is False:
                 expected = _display_value(a)
                 failed.add(chain.step)
@@ -280,7 +289,7 @@ def verify_arithmetic(answer: str, question: str) -> StepReport:
 # Relations written down in order to be rejected, and steps that substitute into rather than transform.
 _STATED_FALSE = re.compile(
     r"\((?:false|incorrect|not\s+true|invalid)\)|\b(?:false|contradiction|impossible|extraneous|not\s+(?:a\s+)?(?:valid|true)|"
-    r"does\s*n[o']t\s+(?:satisfy|work|hold|equal|equate)|is\s*n[o']t\s+(?:a\s+solution|equal|true)|reject|discard)\b|≠|✗|❌",
+    r"does\s*n[o']t\s+(?:satisfy|work|hold|equal|equate)|is\s*n[o']t\s+(?:a\s+solution|equal|true|correct)|not\s+correct|reject|discard)\b|≠|✗|❌",
     re.I,
 )
 _SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*)\b", re.I)

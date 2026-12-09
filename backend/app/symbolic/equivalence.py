@@ -141,8 +141,12 @@ def pretty(expr: sp.Basic) -> str:
 
     s = sp.sstr(expr, order="grlex")
     s = s.replace("**", "^").replace("log(", "ln(").replace("exp(", "e^(")
+    # A coefficient before a function name keeps a space ("2 sin(x)"); before a variable it does not ("2x").
+    s = re.sub(r"(?<![\w.^])(\d+)\*(?=[a-zA-Z]{2,}\()", r"\1 ", s)
     s = re.sub(r"(?<![\w.^])(\d+)\*(?=[a-zA-Z(])", r"\1", s)
     s = s.replace(")*(", ")(")
+    # A factor before a bracket is written without a sign: "x(x + 1)".
+    s = re.sub(r"(?<=\b[A-Za-z])\*(?=\()", "", s)
     # Implicit products between symbols and functions read as textbooks do: "x cos(x)", "x^2 e^(x)".
     return re.sub(r"(?<=[A-Za-z0-9)])\*(?=[A-Za-z(])", " ", s)
 

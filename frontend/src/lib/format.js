@@ -17,6 +17,32 @@ export const STEP_STATUS = {
   unchecked: { icon: "·", label: "not checked" },
 };
 
+// Verdicts whose final answer was proven right. The tutor's own form is then the one to show: SymPy's form
+// of the same answer ("x(x cos(x) + 2 sin(x))" for "x^2 cos(x) + 2x sin(x)") would read as a disagreement.
+const FINAL_RIGHT = new Set(["correct", "flawed_reasoning"]);
+
+export function answerRows(result) {
+  if (FINAL_RIGHT.has(result.verdict) && result.claimed) {
+    return [{ label: "Final answer (verified)", value: result.claimed, className: "verified" }];
+  }
+  const rows = [];
+  if (result.claimed) {
+    rows.push({
+      label: "Answer claims",
+      value: result.claimed,
+      className: result.verdict === "incorrect" ? "claimed-wrong" : undefined,
+    });
+  }
+  if (result.correction) rows.push({ label: "Verified answer", value: result.correction, className: "verified" });
+  return rows;
+}
+
+// The one answer to list per row in a batch table: the verified answer, in the tutor's form when it was right.
+export function verifiedAnswer(result) {
+  if (FINAL_RIGHT.has(result.verdict) && result.claimed) return result.claimed;
+  return result.correction || "";
+}
+
 export function pct(x, digits = 0) {
   if (x === null || x === undefined || Number.isNaN(x)) return "–";
   return `${(x * 100).toFixed(digits)}%`;

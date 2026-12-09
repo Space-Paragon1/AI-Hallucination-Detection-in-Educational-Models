@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { scoreBatch } from "../api/client.js";
 import { download, parseBatchInput, toCSV } from "../lib/csv.js";
-import { ACTIONS, VERDICTS, pct } from "../lib/format.js";
+import { ACTIONS, VERDICTS, pct, verifiedAnswer } from "../lib/format.js";
 
 const SAMPLE = `question,model_answer,student_level
 "Solve 2x + 3 = 11","2x = 8 -> x = 4",Algebra I
@@ -136,7 +136,7 @@ export default function BatchView({ maxItems = 100 }) {
                       </td>
                       <td className="num">{pct(r.risk)}</td>
                       <td>
-                        <code>{r.correction || "–"}</code>
+                        <code>{verifiedAnswer(r) || "–"}</code>
                       </td>
                     </tr>
                   );
