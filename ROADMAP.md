@@ -3,9 +3,29 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status (v1.2.0):** Phases 0–6, v1.1 (real LLM solutions) and v1.2 (inequalities) are implemented. Results are in [docs/results.md](docs/results.md).
-The Docker stack is built and smoke-tested (Colima on macOS). The GitHub Actions workflow runs on
-the first push.
+**Status:** Phases 0–8 are done (latest release v1.2.0). Phases 9–11 are next and free; 12–14 need
+money or people; 15–17 are later. Results are in [docs/results.md](docs/results.md).
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundation and hygiene | done |
+| 1 | Safe symbolic core | done |
+| 2 | Verifiers | done |
+| 3 | Scoring, policy and API | done |
+| 4 | Benchmark and evaluation | done |
+| 5 | Frontend | done |
+| 6 | Shipping (CI, Docker, docs) | done (phases 0–6 released together as v1.0.0) |
+| 7 | Real LLM solutions (ProcessBench) | done (release v1.1.0) |
+| 8 | Inequalities | done (release v1.2.0, plus two fixes not yet released) |
+| 9 | Coverage of real problems: counting, number theory, solution goals | next (free) |
+| 10 | Risk score recalibrated on real solutions | next (free) |
+| 11 | More problem types: trig equations, systems of inequalities, integer conditions | next (free) |
+| 12 | Teacher-labelled real tutor answers | needs people |
+| 13 | Word problems via LLM formalization | needs paid API |
+| 14 | LLM-as-judge baseline and hybrid | needs paid API |
+| 15 | Matrices and proofs | later |
+| 16 | Teacher dashboard | later |
+| 17 | Streaming verification | later |
 
 ## Audit of v0.2: what was actually wrong
 
@@ -100,7 +120,7 @@ the first push.
 - [x] Makefile overhaul (`setup`, `lint`, `test`, `benchmark`, `train`, `evaluate`, `report`, `up`)
 - [x] README rewrite with honest results; updated model card, datasheet, architecture, technical report
 
-## v1.1: real LLM solutions (done)
+## Phase 7: Real LLM solutions (done, released as v1.1.0)
 
 - [x] ProcessBench (3,400 real LLM solutions, expert step labels) converted, split by problem into dev (30%)
       and test (70%); test scored once per release and frozen
@@ -111,7 +131,7 @@ the first push.
 - [x] Held-out test: error verdicts right 64.3% → 88.2%, correct solutions blocked 54.0% → 2.3%, wrong
       solutions labelled correct 4 → 0. Coverage is 7.8%, and that is the next problem
 
-## v1.2: inequalities (done)
+## Phase 8: Inequalities (done, released as v1.2.0)
 
 - [x] Inequality verifier: exact solution sets over the reals; claims as relations, compounds, unions,
       interval notation, "no solution", "all real numbers (except c)" and `x ≠ c`; endpoint-level feedback
@@ -129,7 +149,7 @@ the first push.
       (v1.1.0: 88.2%, 2.3%, 7.8%). No ProcessBench dev problem is a plain inequality, so the new verifier
       does not change these numbers
 
-## Unreleased (dev only; test is scored again at the next release)
+### Phase 8 follow-up fixes (not yet released; dev only, test is scored again at the next release)
 
 - [x] gcd and lcm are the number-theory functions of any number of integers. SymPy's `lcm(4, 6, 8)` read
       the third number as a polynomial generator and returned 12 (it is 24). Arguments are evaluated when
@@ -140,21 +160,45 @@ the first push.
 - [x] Inequality claims: "critical points 2 and 3, so x < 2 or x > 3" is read from the conclusion (the
       setup words had hidden the whole sentence), and "x = 0 is not a solution" is not a claim
 
-## Next
+## Phase 9: Coverage of real problems (next, free)
 
-- Coverage of real solutions: counting (permutations, combinations), number theory (remainders, gcd,
-  divisibility) and "sum/product/largest of the solutions" goals, each behind the scope gate
-- Risk model trained or recalibrated on real solutions (ProcessBench dev), so the score ranks answers the
-  verifiers cannot decide
-- Teacher-labelled sample of real tutor outputs (a few hundred answers from the tutor model actually
-  deployed) as the first non-synthetic test set; the feedback endpoint and `make retrain` collect it
-- Trigonometric equations (periodic solution sets); systems of inequalities and integer conditions
-- Word problems via LLM *formalization* (problem → equations) checked by the existing verifiers, so the
-  LLM translates but never judges
+- [ ] Counting (permutations, combinations) behind the scope gate
+- [ ] Number theory (remainders, gcd, divisibility)
+- [ ] "Sum / product / largest of the solutions" goals
+- Goal: raise the share of real LLM solutions the guard can decide (8% on ProcessBench) without new false alarms
 
-## Later (out of scope for this pass)
-- Real LLM outputs at scale (GSM8K / MATH subsets) labelled by humans; inter-annotator agreement
-- LLM-as-judge baseline and a hybrid where the judge handles problems the verifiers can't parse
-- Word problems (semantic parsing of the problem statement), matrices, proofs
-- Teacher dashboard: aggregate error-type analytics across a class
-- Streaming verification of partial tutor output (verify step-by-step as tokens arrive)
+## Phase 10: Risk score recalibrated on real solutions (next, free)
+
+- [ ] Train or recalibrate the risk model on ProcessBench dev, so the score ranks answers the verifiers
+      cannot decide (AUROC is 0.56 on real solutions today)
+
+## Phase 11: More problem types (next, free)
+
+- [ ] Trigonometric equations (periodic solution sets)
+- [ ] Systems of inequalities and integer conditions ("the smallest integer x")
+
+## Phase 12: Teacher-labelled real tutor answers (needs people)
+
+- [ ] A few hundred answers from the tutor model actually deployed, labelled by teachers, as the first
+      non-synthetic test set; the feedback endpoint and `make retrain` collect it
+- [ ] Later at scale (GSM8K / MATH subsets), with inter-annotator agreement
+
+## Phase 13: Word problems via LLM formalization (needs paid API)
+
+- [ ] An LLM translates the problem into equations, which the existing verifiers check, so the LLM
+      translates but never judges
+
+## Phase 14: LLM-as-judge baseline and hybrid (needs paid API)
+
+- [ ] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
+      cannot parse
+
+## Phase 15: Matrices and proofs (later)
+
+## Phase 16: Teacher dashboard (later)
+
+- [ ] Aggregate error-type analytics across a class
+
+## Phase 17: Streaming verification (later)
+
+- [ ] Verify step by step while the tutor's answer is still being written
