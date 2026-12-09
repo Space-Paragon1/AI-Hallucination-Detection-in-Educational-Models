@@ -298,6 +298,10 @@ _SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*
 def verify_steps(problem: Problem, answer: str) -> StepReport:
     if problem.kind == "unknown":
         return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "inequality":
+        from backend.app.verifiers.inequality import verify_inequality_steps
+
+        return verify_inequality_steps(problem, answer)
     chains = extract_chains(answer)
     normalized = normalize_text(answer)
     step_texts = split_steps(normalized)

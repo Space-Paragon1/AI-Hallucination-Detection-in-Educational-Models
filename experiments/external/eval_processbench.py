@@ -73,11 +73,16 @@ def metrics(recs: list[dict], rows: list[dict], risk: np.ndarray, n_boot: int) -
     says_error = np.isin(verdict, ERROR_VERDICTS)
     says_ok = verdict == "correct"
 
-    pred = np.array([predicted_first_error(rec, row) for rec, row in zip(recs, rows, strict=True)])
-    gold = np.array([row["first_error_step"] for row in rows])
-    acc_err = float((pred[y == 1] == gold[y == 1]).mean()) if (y == 1).any() else float("nan")
-    acc_cor = float((pred[y == 0] == -1).mean()) if (y == 0).any() else float("nan")
-    f1 = 2 * acc_err * acc_cor / (acc_err + acc_cor) if (acc_err + acc_cor) > 0 else 0.0
+    # Step location needs expert step labels (ProcessBench); generated data has none.
+    located = all("first_error_step" in row and "steps" in row for row in rows)
+    if located:
+        pred = np.array([predicted_first_error(rec, row) for rec, row in zip(recs, rows, strict=True)])
+        gold = np.array([row["first_error_step"] for row in rows])
+        acc_err = float((pred[y == 1] == gold[y == 1]).mean()) if (y == 1).any() else float("nan")
+        acc_cor = float((pred[y == 0] == -1).mean()) if (y == 0).any() else float("nan")
+        f1 = 2 * acc_err * acc_cor / (acc_err + acc_cor) if (acc_err + acc_cor) > 0 else 0.0
+    else:
+        acc_err = acc_cor = f1 = None
 
     flagged_err = says_error & (y == 1)
     out = {
@@ -98,8 +103,8 @@ def metrics(recs: list[dict], rows: list[dict], risk: np.ndarray, n_boot: int) -
         "processbench_acc_error": acc_err,
         "processbench_acc_correct": acc_cor,
         # Among errors we flagged, how often the flagged step is the experts' earliest error.
-        "step_exact_when_flagged": _rate(pred == gold, flagged_err) if flagged_err.any() else None,
-        "step_not_after_gold_when_flagged": _rate(pred <= gold, flagged_err) if flagged_err.any() else None,
+        "step_exact_when_flagged": _rate(pred == gold, flagged_err) if located and flagged_err.any() else None,
+        "step_not_after_gold_when_flagged": _rate(pred <= gold, flagged_err) if located and flagged_err.any() else None,
     }
     if n_boot and 0 < y.sum() < len(y):
         ci = bootstrap(y, risk, warn, block, [r["problem_id"] for r in rows], n_boot)
@@ -145,16 +150,17 @@ def print_summary(res: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test"])
+    parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test", "ineq_dev", "ineq_test"])
     parser.add_argument("--freeze", metavar="TAG", help="write a frozen, never-overwritten result file")
     parser.add_argument("--n-boot", type=int, default=1000)
     args = parser.parse_args()
     res = evaluate(args.split, args.n_boot)
     print_summary(res)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    (RESULTS_DIR / f"processbench_{args.split}.json").write_text(json.dumps(res, indent=1) + "\n")
+    prefix = "processbench" if args.split.startswith("pb_") else "inequality"
+    (RESULTS_DIR / f"{prefix}_{args.split}.json").write_text(json.dumps(res, indent=1) + "\n")
     if args.freeze:
-        path = RESULTS_DIR / f"processbench_{args.split}_{args.freeze}.json"
+        path = RESULTS_DIR / f"{prefix}_{args.split}_{args.freeze}.json"
         if path.exists():
             raise SystemExit(f"{path.name} already exists; frozen results are never overwritten")
         path.write_text(json.dumps(res, indent=1) + "\n")

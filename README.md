@@ -38,9 +38,9 @@ Read these with three caveats, all spelled out in the results doc:
 - **HG-Bench is synthetic**, and its families are the ones the verifiers support. Perfect in-scope
   numbers show the verifiers handle these problem types across notations. They do not show every tutor
   answer is covered.
-- **Out-of-scope problems** (word problems, inequalities, geometry) come back `unverified`. They are
+- **Out-of-scope problems** (word problems, geometry, counting) come back `unverified`. They are
   sent to review (risk 0.50-0.59) and never auto-approved or blocked, but they are not detected either.
-  That is why Challenge recall is 82%, not 100%.
+  That is why Challenge recall was 82%, not 100%, in the frozen v1.0.0 run.
 
 ### Real LLM solutions (ProcessBench)
 
@@ -50,19 +50,28 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | **v1.1.0** |
-|---|---|---|
-| Error verdicts that are right | 64.3% | **88.2%** |
-| Correct solutions blocked | 54.0% | **2.3%** |
-| Wrong solutions approved as `correct` | 4 | **0** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% |
-| Solutions the verifiers could decide | 17.4% | 7.8% |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | **v1.2.0** |
+|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | **87.9%** |
+| Correct solutions blocked | 54.0% | 2.3% | **2.4%** |
+| Wrong solutions approved as `correct` | 4 | 0 | **0** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
 is right 88% of the time. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
+
+### Inequalities
+
+v1.2.0 verifies one-variable inequalities (linear, compound, absolute value, quadratic, rational) against
+their exact solution set. On a separate generated set whose errors model known misconceptions (not
+reversing the sign after dividing by a negative, a wrong endpoint, solving only one case of `|x − a| > b`,
+"and" for "or"), the held-out split of 960 answers is decided and classified correctly in every case. The
+generator and the verifier were written together, so this shows the verifier meets its specification; it
+is not an estimate of accuracy on real tutor output. See [docs/results.md](docs/results.md#inequalities).
 
 ## Quick start
 
@@ -133,10 +142,13 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Indefinite integrals | wrong antiderivative (checked by differentiation), missing `+ C` (warning) |
 | Definite integrals | wrong value, swapped bounds |
 | Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
+| Inequalities in one variable: linear, compound (`-3 < 2x + 1 ≤ 7`), `\|x − a\|`, quadratic, rational | sign not reversed after dividing by a negative, endpoint wrongly included, one case of an absolute value, "and" for "or", the inside for the outside, an invalid step with a right answer |
 | Numeric claims in **any** solution, including problems it cannot solve | `12 × 7 = 74` in a word problem, `C(10, 3) = 130`, `5! = 100` |
 
 Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`, `\binom`,
-`n!`, `\lfloor`), with Unicode math (`x²`, `−`, `÷`, `√`). Steps can be on separate lines, joined with arrows,
+`n!`, `\lfloor`, `\le`, `\cup`), with Unicode math (`x²`, `−`, `÷`, `√`, `≤`, `∞`). Inequality answers can be
+relations, unions with "or", interval notation (`(-∞, 2] ∪ [3, ∞)`), "no solution" or "all real numbers
+except 3". Steps can be on separate lines, joined with arrows,
 numbered, or written as prose.
 
 A problem is only claimed when every condition in it is modelled: "find the sum of the positive solutions"
@@ -177,6 +189,7 @@ More detail: [architecture](docs/architecture.md) · [benchmark datasheet](docs/
 ```bash
 make reproduce   # benchmark → verification → v0.2 baseline → train → evaluate → docs/results.md
 make eval-real   # download ProcessBench (pinned, hash-checked) and score the dev split
+make eval-ineq   # regenerate the inequality set and score its dev split
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -191,9 +204,10 @@ backend/models/     risk_model.json (portable model, versioned)
 data/benchmark/     HG-Bench splits + manifest (hashes, leakage audit)
 data/challenge/     72 hand-written tutor answers
 data/legacy/        v0.2 datasets and generators, kept for the baseline
+data/inequalities/  inequality evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
-experiments/external/  ProcessBench conversion and held-out evaluation
+experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the inequality set
 frontend/           React + Vite reviewer console (single + batch, history, feedback)
 docs/               results, architecture, datasheet, model card, technical report
 tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
@@ -201,8 +215,10 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 
 ## Limitations
 
-- **Scope**: word problems, inequalities, trigonometric equations with infinitely many solutions,
-  counting, geometry, matrices and proofs are not verified beyond their arithmetic. On real competition
+- **Scope**: word problems, trigonometric equations with infinitely many solutions, counting, geometry,
+  matrices and proofs are not verified beyond their arithmetic. Inequalities are verified in one variable
+  over the reals; systems of inequalities, regions in the plane and integer conditions ("the smallest
+  integer x") are out of scope. On real competition
   solutions (ProcessBench) the verifiers decide about 8% of solutions and catch about 9% of errors; the
   rest go to review.
 - **Risk score off-distribution**: the model was trained on synthetic answers. On real solutions it

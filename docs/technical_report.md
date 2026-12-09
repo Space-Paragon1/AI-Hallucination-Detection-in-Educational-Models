@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.1.0*
+*Technical report, v1.2.0*
 
 ## Abstract
 
@@ -180,6 +180,10 @@ were made by error analysis on dev; test was scored once afterwards and frozen
 | Wrong solutions labelled `correct` | 4 | 0 |
 | AUROC | 0.558 | 0.562 |
 
+v1.2.0 (inequalities and three small fixes made on dev) was scored the same way: error verdicts right
+87.9%, correct solutions blocked 2.4%, wrong solutions blocked 9.1%, coverage 8.1%, none labelled `correct`
+wrongly. No ProcessBench dev problem is a plain one-variable inequality, so the change is within noise.
+
 Three findings. First, the v1.0.0 scope was too generous: questions with conditions the verifier did not
 model ("the largest solution", "a positive integer") were solved as if the condition were absent, and
 numeric relations in prose were read as claims. Most v1.0.0 error verdicts on correct solutions came from
@@ -190,10 +194,34 @@ limited by scope, not by the checks: most errors are in counting arguments, geom
 Dev reached 100% error-verdict precision and 0% correct solutions blocked; the drop to 88.2% and 2.3% on
 test is the expected cost of developing on dev.
 
-## 7. Limitations and next steps
+## 7. Inequalities
 
-- **Coverage of real solutions.** On ProcessBench the verifiers decide 7.8% of solutions. Raising this
-  needs more problem types (counting, number theory, inequalities), not looser checks.
+An inequality's truth is a set, so the verifier compares sets. The solution set over the reals comes from
+`solveset`; the claim is read as relations (`x < 2`, `-1 < x ≤ 3`, `x ≠ 3`), unions ("or", `∪`), interval
+notation, "no solution" or "all real numbers (except c)", and the two are compared as lists of intervals,
+endpoint by endpoint. Comparing endpoints rather than sets makes the feedback specific: a claim with the
+right endpoints and the wrong inequality is reported as a reversed sign (with "dividing by a negative
+reverses the inequality sign" when the problem is linear); one with the right region and a wrong bracket
+as a wrongly included or excluded endpoint. Rounded endpoints (`x > 0.333` for `3x − 1 > 0`) are accepted
+to the precision written.
+
+Steps are checked as sets as well. A linear inequality is transformed, never split, so each step with as
+many relation signs as the problem must keep the solution set exactly: `-3x ≥ 6 → x ≥ -2` fails. A compound,
+absolute-value or quadratic problem is split into cases or halves, so a step may be a subset of the
+solution (a case) or a superset (one half of a compound), and only a step that is neither is wrong. A union
+claims the solution or part of it, so it may not be a superset: `x − 2 < 3 or x − 2 > −3` for `|x − 2| < 3`
+is the wrong connective. A step whose set is empty when the solution is not (`-2 > x ≥ 3`) is wrong.
+
+The evaluation set (`data/inequalities/`, 640 dev and 960 test answers, disjoint by question) has four
+families and errors that model known misconceptions. Development used dev only; the test split, scored once,
+was decided and classified correctly in every case. Since the generator and the verifier were written
+together, this is a specification test: it shows the verifier handles the intended forms and mistakes on
+unseen problems and phrasings, not that it handles the ways real tutors write inequalities.
+
+## 8. Limitations and next steps
+
+- **Coverage of real solutions.** On ProcessBench the verifiers decide 8.1% of solutions. Raising this
+  needs more problem types (counting, number theory), not looser checks.
 - **Synthetic evaluation.** The benchmark's error model was written by the same developers as the
   verifiers. Production tutor errors include misreadings, unit mistakes and word-problem reasoning,
   none of which HG-Bench contains. The most valuable next step is a teacher-labelled sample of real
@@ -201,8 +229,8 @@ test is the expected cost of developing on dev.
   disagreements for triage, exist to collect it.
 - **Scope.** Word problems need semantic parsing of the question. A promising extension is an LLM that
   translates the problem into a formal specification, which the existing verifiers then check, so the
-  LLM is never trusted to *judge* correctness itself. Inequalities and trigonometric equations need
-  interval and periodic solution sets.
+  LLM is never trusted to *judge* correctness itself. Trigonometric equations need periodic solution
+  sets; systems of inequalities and integer conditions are not modelled.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

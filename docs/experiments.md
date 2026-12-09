@@ -85,6 +85,18 @@ and `metrics.json` (current code) is reported separately and labelled as not hel
   (harmonic mean of accuracy on wrong solutions, with the first wrong step located exactly, and on correct
   solutions), with cluster-bootstrap CIs over problems.
 
+## Inequalities
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate (seed 2027) | `python -m experiments.benchmark.inequalities` | `data/inequalities/ineq_dev.jsonl`, `ineq_test.jsonl`, `manifest.json` |
+| 2. Development | `make eval-ineq` | `experiments/results/inequality_ineq_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split ineq_test --freeze vX.Y.Z` | `experiments/results/inequality_ineq_test_vX.Y.Z.json` |
+
+The same evaluation script and metrics as ProcessBench, without the step-location metrics (the generated
+answers have no expert step labels). The set is separate from HG-Bench and is not used to train the risk
+model.
+
 ## Feedback loop
 
 ```bash

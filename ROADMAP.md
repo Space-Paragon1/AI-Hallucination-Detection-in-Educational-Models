@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status (v1.1.0):** Phases 0–6 and v1.1 (real LLM solutions) are implemented. Results are in [docs/results.md](docs/results.md).
+**Status (v1.2.0):** Phases 0–6, v1.1 (real LLM solutions) and v1.2 (inequalities) are implemented. Results are in [docs/results.md](docs/results.md).
 The Docker stack is built and smoke-tested (Colima on macOS). The GitHub Actions workflow runs on
 the first push.
 
@@ -111,13 +111,23 @@ the first push.
 - [x] Held-out test: error verdicts right 64.3% → 88.2%, correct solutions blocked 54.0% → 2.3%, wrong
       solutions labelled correct 4 → 0. Coverage is 7.8%, and that is the next problem
 
-## Unreleased (dev only; test is scored again at the next release)
+## v1.2: inequalities (done)
 
+- [x] Inequality verifier: exact solution sets over the reals; claims as relations, compounds, unions,
+      interval notation, "no solution", "all real numbers (except c)" and `x ≠ c`; endpoint-level feedback
+      (reversed sign, endpoint inclusion); steps exact for a linear inequality, a case or one half of a
+      compound otherwise
+- [x] Inequality evaluation set (`data/inequalities/`): linear, compound, absolute-value and quadratic
+      families with misconception errors; held-out split scored once (a specification test, see results)
+- [x] Limits written "lim x → a of f(x)" no longer read "of" as `o·f`
 - [x] Integer-division exemption narrowed to whole-count language ("6 full rotations", "at most"), found by
       a leave-one-out ablation of every arithmetic guard on ProcessBench dev; claims the writer calls "not
       correct" are skipped. Dev recall 12.0% → 12.4%, still no false alarm
 - [x] Display: a verified final answer is shown in the tutor's own form, and expressions print as in a
       textbook (`x(x cos(x) + 2 sin(x))`)
+- [x] ProcessBench held-out: error verdicts right 87.9%, correct solutions blocked 2.4%, coverage 8.1%
+      (v1.1.0: 88.2%, 2.3%, 7.8%). No ProcessBench dev problem is a plain inequality, so the new verifier
+      does not change these numbers
 
 ## Next
 
@@ -127,13 +137,13 @@ the first push.
   verifiers cannot decide
 - Teacher-labelled sample of real tutor outputs (a few hundred answers from the tutor model actually
   deployed) as the first non-synthetic test set; the feedback endpoint and `make retrain` collect it
-- Inequalities (interval solution sets) and trigonometric equations (periodic solution sets)
+- Trigonometric equations (periodic solution sets); systems of inequalities and integer conditions
 - Word problems via LLM *formalization* (problem → equations) checked by the existing verifiers, so the
   LLM translates but never judges
 
 ## Later (out of scope for this pass)
 - Real LLM outputs at scale (GSM8K / MATH subsets) labelled by humans; inter-annotator agreement
 - LLM-as-judge baseline and a hybrid where the judge handles problems the verifiers can't parse
-- Word problems (semantic parsing of the problem statement), inequalities, matrices, proofs
+- Word problems (semantic parsing of the problem statement), matrices, proofs
 - Teacher dashboard: aggregate error-type analytics across a class
 - Streaming verification of partial tutor output (verify step-by-step as tokens arrive)

@@ -3,7 +3,7 @@ PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 NPM ?= npm
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real up down clean
+.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real eval-ineq up down clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
@@ -67,6 +67,10 @@ processbench: ## Download ProcessBench (real LLM solutions, expert labels) at a 
 
 eval-real: processbench ## Evaluate on ProcessBench dev (SPLIT=pb_test for the held-out split)
 	$(PY) -m experiments.external.eval_processbench --split $(or $(SPLIT),pb_dev)
+
+eval-ineq: ## Regenerate the inequality set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.inequalities
+	$(PY) -m experiments.external.eval_processbench --split ineq_dev
 
 # ---- containers ----
 up: ## docker compose: UI on :8080, API on :8000

@@ -471,6 +471,13 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
         return FinalResult(
             Check("final_answer", INCONCLUSIVE, "This problem type is not supported by the symbolic verifiers.")
         )
+    if problem.kind == "inequality":
+        from backend.app.verifiers.inequality import verify_inequality_final
+
+        try:
+            return verify_inequality_final(problem, answer)
+        except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
+            return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
     answer_norm = normalize_text(answer)
     targets = frozenset(v.name for v in problem.variables) if problem.kind in ("equation", "system") else frozenset()
     region = extract_final_region(answer, targets)

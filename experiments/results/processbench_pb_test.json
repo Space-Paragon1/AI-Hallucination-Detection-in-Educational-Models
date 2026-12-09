@@ -1,7 +1,7 @@
 {
  "split": "pb_test",
- "model_version": "1.1.0+bf6a82a4ff13",
- "verifier_code_version": "bf6a82a4ff13",
+ "model_version": "1.2.0+f4b3c50cd8b0",
+ "verifier_code_version": "f4b3c50cd8b0",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7
@@ -10,53 +10,53 @@
   "n": 2439,
   "n_problems": 2020,
   "error_rate": 0.6551865518655187,
-  "coverage": 0.07831078310783107,
+  "coverage": 0.08077080770807708,
   "verdicts": {
    "correct": {
     "error": 0,
-    "correct": 30
+    "correct": 32
    },
    "incorrect": {
-    "error": 14,
+    "error": 16,
     "correct": 1
    },
    "flawed_reasoning": {
-    "error": 128,
-    "correct": 18
+    "error": 129,
+    "correct": 19
    },
    "unverified": {
-    "error": 1456,
-    "correct": 792
+    "error": 1453,
+    "correct": 789
    }
   },
-  "precision_error_verdict": 0.8819875776397516,
+  "precision_error_verdict": 0.8787878787878788,
   "precision_correct_verdict": 1.0,
-  "recall_error_verdict": 0.08886107634543179,
-  "blocked_error": 0.08886107634543179,
-  "blocked_correct": 0.022592152199762187,
-  "flagged_correct": 0.9643281807372176,
-  "auroc": 0.5623177902223201,
-  "processbench_f1": 0.07115447393034642,
+  "recall_error_verdict": 0.09073842302878599,
+  "blocked_error": 0.09073842302878599,
+  "blocked_correct": 0.023781212841854936,
+  "flagged_correct": 0.9619500594530321,
+  "auroc": 0.5638815016987644,
+  "processbench_f1": 0.07115131938920825,
   "processbench_acc_error": 0.036921151439299124,
-  "processbench_acc_correct": 0.9774078478002378,
-  "step_exact_when_flagged": 0.4154929577464789,
-  "step_not_after_gold_when_flagged": 0.4859154929577465,
+  "processbench_acc_correct": 0.976218787158145,
+  "step_exact_when_flagged": 0.4068965517241379,
+  "step_not_after_gold_when_flagged": 0.4827586206896552,
   "ci95": {
    "auroc": [
-    0.5427817171025973,
-    0.5837821254113734
+    0.5435065695553735,
+    0.5845557549459464
    ],
    "blocked_error": [
-    0.07547047133007827,
-    0.10472050398425864
+    0.07720351987184103,
+    0.10653497860503312
    ],
    "blocked_correct": [
-    0.0123411732900784,
-    0.03345352403278767
+    0.01338199513381995,
+    0.0353249335587947
    ],
    "flagged_correct": [
-    0.9509433962264151,
-    0.9755814627921814
+    0.9482139152446496,
+    0.9740744012563801
    ]
   }
  },
@@ -119,11 +119,11 @@
    "n": 705,
    "n_problems": 671,
    "error_rate": 0.5872340425531914,
-   "coverage": 0.12198581560283688,
+   "coverage": 0.12482269503546099,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 26
+     "correct": 27
     },
     "incorrect": {
      "error": 11,
@@ -131,41 +131,41 @@
     },
     "flawed_reasoning": {
      "error": 45,
-     "correct": 4
+     "correct": 5
     },
     "unverified": {
      "error": 358,
-     "correct": 261
+     "correct": 259
     }
    },
-   "precision_error_verdict": 0.9333333333333333,
+   "precision_error_verdict": 0.9180327868852459,
    "precision_correct_verdict": 1.0,
    "recall_error_verdict": 0.13526570048309178,
    "blocked_error": 0.13526570048309178,
-   "blocked_correct": 0.013745704467353952,
-   "flagged_correct": 0.9106529209621993,
-   "auroc": 0.6222130916214287,
-   "processbench_f1": 0.12234458259325043,
+   "blocked_correct": 0.01718213058419244,
+   "flagged_correct": 0.9072164948453608,
+   "auroc": 0.6229269385925594,
+   "processbench_f1": 0.12231805545655428,
    "processbench_acc_error": 0.06521739130434782,
-   "processbench_acc_correct": 0.9862542955326461,
+   "processbench_acc_correct": 0.9828178694158075,
    "step_exact_when_flagged": 0.48214285714285715,
    "step_not_after_gold_when_flagged": 0.5357142857142857,
    "ci95": {
     "auroc": [
-     0.5888217821091183,
-     0.6562958598480457
+     0.5892160226384345,
+     0.6585644714394976
     ],
     "blocked_error": [
      0.1036890487609912,
      0.16829328664573776
     ],
     "blocked_correct": [
-     0.0033107136632973162,
-     0.028373860182370814
+     0.003472222222222222,
+     0.03278838099796578
     ],
     "flagged_correct": [
-     0.8767381010199127,
-     0.9400765548346257
+     0.8729051383399209,
+     0.9365853283089502
     ]
    }
   },
@@ -173,52 +173,52 @@
    "n": 736,
    "n_problems": 408,
    "error_rate": 0.6535326086956522,
-   "coverage": 0.06521739130434782,
+   "coverage": 0.07065217391304347,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 0
+     "correct": 1
     },
     "incorrect": {
-     "error": 2,
+     "error": 4,
      "correct": 1
     },
     "flawed_reasoning": {
-     "error": 35,
+     "error": 36,
      "correct": 10
     },
     "unverified": {
-     "error": 444,
-     "correct": 244
+     "error": 441,
+     "correct": 243
     }
    },
-   "precision_error_verdict": 0.7708333333333334,
-   "precision_correct_verdict": null,
-   "recall_error_verdict": 0.07692307692307693,
-   "blocked_error": 0.07692307692307693,
+   "precision_error_verdict": 0.7843137254901961,
+   "precision_correct_verdict": 1.0,
+   "recall_error_verdict": 0.08316008316008316,
+   "blocked_error": 0.08316008316008316,
    "blocked_correct": 0.043137254901960784,
-   "flagged_correct": 1.0,
-   "auroc": 0.5204394439688558,
+   "flagged_correct": 0.996078431372549,
+   "auroc": 0.5250214014919897,
    "processbench_f1": 0.04862818042915034,
    "processbench_acc_error": 0.02494802494802495,
    "processbench_acc_correct": 0.9568627450980393,
-   "step_exact_when_flagged": 0.32432432432432434,
-   "step_not_after_gold_when_flagged": 0.40540540540540543,
+   "step_exact_when_flagged": 0.3,
+   "step_not_after_gold_when_flagged": 0.4,
    "ci95": {
     "auroc": [
-     0.4840233852347404,
-     0.5561954758597857
+     0.48961182553014243,
+     0.5624126540249247
     ],
     "blocked_error": [
-     0.05250735949265361,
-     0.10537452014148492
+     0.0567933207765865,
+     0.11223133767535069
     ],
     "blocked_correct": [
      0.016943833770654563,
      0.0748902803214044
     ],
     "flagged_correct": [
-     1.0,
+     0.9876517596434609,
      1.0
     ]
    }
@@ -279,10 +279,11 @@
   }
  },
  "problem_kinds": {
-  "unknown": 2381,
+  "unknown": 2377,
   "evaluate": 26,
   "equation": 22,
   "simplify": 7,
+  "inequality": 4,
   "system": 3
  }
 }

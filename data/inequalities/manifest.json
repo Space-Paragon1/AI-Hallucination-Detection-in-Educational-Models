@@ -1,0 +1,64 @@
+{
+  "seed": 2027,
+  "splits": {
+    "ineq_dev": {
+      "n": 640,
+      "sha256_16": "163bdacdee97d661",
+      "label_counts": {
+        "0": 320,
+        "1": 320
+      },
+      "families": {
+        "linear_inequality": 160,
+        "compound_inequality": 160,
+        "absolute_inequality": 160,
+        "quadratic_inequality": 160
+      },
+      "error_types": {
+        "none": 320,
+        "arithmetic_slip": 47,
+        "final_transcription": 65,
+        "invalid_step_correct_final": 50,
+        "no_flip": 7,
+        "sign_error": 14,
+        "endpoint_error": 51,
+        "flip_positive": 7,
+        "one_side_only": 13,
+        "wrong_connective": 14,
+        "one_case": 16,
+        "factoring_error": 16,
+        "wrong_region": 20
+      }
+    },
+    "ineq_test": {
+      "n": 960,
+      "sha256_16": "58beaafbebe0f038",
+      "label_counts": {
+        "0": 480,
+        "1": 480
+      },
+      "families": {
+        "linear_inequality": 240,
+        "compound_inequality": 240,
+        "absolute_inequality": 240,
+        "quadratic_inequality": 240
+      },
+      "error_types": {
+        "none": 480,
+        "final_transcription": 100,
+        "sign_error": 22,
+        "arithmetic_slip": 58,
+        "endpoint_error": 98,
+        "flip_positive": 11,
+        "invalid_step_correct_final": 87,
+        "no_flip": 8,
+        "one_side_only": 22,
+        "wrong_connective": 13,
+        "one_case": 15,
+        "factoring_error": 22,
+        "wrong_region": 24
+      }
+    }
+  },
+  "question_overlap": 0
+}

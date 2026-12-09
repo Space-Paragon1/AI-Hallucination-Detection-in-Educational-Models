@@ -12,6 +12,7 @@ Run: ``python -m experiments.report``
 
 from __future__ import annotations
 
+import itertools
 import json
 from pathlib import Path
 
@@ -274,23 +275,114 @@ def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
             "and is never blocked, so \"blocked\" now means the verifiers found a specific error.",
             "",
         ]
-        dev = {t: RESULTS / f"processbench_pb_dev_v{t}.json" for t in (first_tag, tag)}
-        if all(p.exists() for p in dev.values()):
-            d0, d1 = (json.loads(dev[t].read_text())["overall"] for t in (first_tag, tag))
-            lines += [
-                f"Between releases every change was made on dev only, and test was scored once afterwards. v{tag} added a scope",
-                "gate (a problem is claimed only if the verifier models all of its conditions), arithmetic checks that work in",
-                "any problem with guards for prose, tested hypotheses and lines marked false, and factorial / binomial / gcd /",
-                f"lcm / floor / ceiling notation. On dev, error verdicts that are right went from {_pct(d0['precision_error_verdict'])}",
-                f"to {_pct(d1['precision_error_verdict'])}, and correct solutions blocked from {_pct(d0['blocked_correct'])} to",
-                f"{_pct(d1['blocked_correct'])}. Test is lower than dev ({_pct(o['precision_error_verdict'])} and {_pct(o['blocked_correct'])}):",
-                "that gap is the cost of tuning on dev, and is why test is kept separate.",
-                "",
-            ]
+        lines += [
+            "**What changed in each release.** Every change was made on dev only, and test was scored once afterwards.",
+            "",
+            "| Release | Change | dev: error verdicts right | dev: correct blocked | test: error verdicts right | test: correct blocked |",
+            "|---|---|---|---|---|---|",
+        ]
+        for (prev_tag, _), (cur_tag, cur) in itertools.pairwise(runs):
+            dev = {t: RESULTS / f"processbench_pb_dev_v{t}.json" for t in (prev_tag, cur_tag)}
+            if not all(p.exists() for p in dev.values()):
+                continue
+            d0, d1 = (json.loads(dev[t].read_text())["overall"] for t in (prev_tag, cur_tag))
+            t0 = dict(runs)[prev_tag]["overall"]
+            t1 = cur["overall"]
+            lines.append(
+                f"| v{cur_tag} | {RELEASE_CHANGES.get(cur_tag, '')} | {_pct(d0['precision_error_verdict'])} → {_pct(d1['precision_error_verdict'])} "
+                f"| {_pct(d0['blocked_correct'])} → {_pct(d1['blocked_correct'])} | {_pct(t0['precision_error_verdict'])} → "
+                f"{_pct(t1['precision_error_verdict'])} | {_pct(t0['blocked_correct'])} → {_pct(t1['blocked_correct'])} |"
+            )
+        lines += [
+            "",
+            f"Test is below dev ({_pct(o['precision_error_verdict'])} of error verdicts right and {_pct(o['blocked_correct'])} of correct",
+            "solutions blocked in the latest release, against perfect dev numbers): that gap is the cost of tuning on dev,",
+            "and is why test is kept separate.",
+            "",
+        ]
     return lines
 
 
-def render(frozen: dict, current: dict, train_m: dict, processbench: list[tuple[str, dict]] | None = None) -> str:
+RELEASE_CHANGES = {
+    "1.1.0": "Scope gate (a problem is claimed only if the verifier models all of its conditions); arithmetic checks "
+    "in any problem, with guards for prose, tested hypotheses and lines marked false; factorial, binomial, gcd, lcm, "
+    "floor and ceiling notation; unverified never blocked",
+    "1.2.0": "Inequality verifier (no ProcessBench dev problem is in its scope); integer division exempt only with "
+    "whole-count wording; \"not correct\" read as disowning a line; limits written \"lim x → a of f(x)\"",
+}
+
+
+def load_inequality() -> list[tuple[str, dict]]:
+    """Frozen held-out inequality runs (`inequality_ineq_test_v*.json`), oldest release first."""
+    paths = sorted(RESULTS.glob("inequality_ineq_test_v*.json"), key=_version_key)
+    return [(p.stem.rsplit("_v", 1)[1], json.loads(p.read_text())) for p in paths]
+
+
+INEQ_ERRORS = {
+    "no_flip": "dividing by a negative without reversing the sign",
+    "flip_positive": "reversing the sign when dividing by a positive",
+    "sign_error / arithmetic_slip": "a wrong term moved or a wrong quotient",
+    "endpoint_error": "an endpoint included or excluded wrongly",
+    "one_side_only / one_case": "solving one half of a compound or one case of |·|",
+    "wrong_connective / wrong_region": "\"and\" for \"or\", or the inside for the outside",
+    "factoring_error": "factoring a quadratic wrongly",
+    "final_transcription": "a correct derivation copied out wrongly",
+    "invalid_step_correct_final": "a wrong step with a right final answer",
+}
+
+
+def inequality_section(runs: list[tuple[str, dict]]) -> list[str]:
+    if not runs:
+        return []
+    tag, run = runs[-1]
+    o = run["overall"]
+    lines = [
+        "## Inequalities",
+        "",
+        f"Added in v{tag}. Solutions are exact sets over the reals (`sympy.solveset`), and a claim is compared",
+        "endpoint by endpoint, so the feedback names the mistake (a reversed sign, an endpoint that should be",
+        "excluded). Claims may be relations, compounds, unions with \"or\" or ∪, interval notation, \"no solution\"",
+        "or \"all real numbers (except c)\". A step in a linear inequality must keep the solution set exactly; in a",
+        "compound, absolute-value or quadratic problem a step may be one case (a subset) or one half (a superset),",
+        "and only a step that is neither is wrong.",
+        "",
+        f"**Evaluation set.** `data/inequalities/` ({o['n']} test answers from {o['n_problems']} problems; dev is separate",
+        "and disjoint by question). Linear, compound, absolute-value and quadratic families, with errors that model",
+        "known misconceptions:",
+        "",
+        *[f"- `{k}`: {v}" for k, v in INEQ_ERRORS.items()],
+        "",
+        "| Family | n | Coverage | Error verdicts right | Errors blocked | Correct blocked |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, s in run["subsets"].items():
+        lines.append(
+            f"| {name.replace('_inequality', '')} | {s['n']} | {_pct(s['coverage'])} | {_pct(s['precision_error_verdict'])} "
+            f"| {_pct(s['blocked_error'])} | {_pct(s['blocked_correct'])} |"
+        )
+    lines.append(
+        f"| **all** | {o['n']} | {_pct(o['coverage'])} | {_pct(o['precision_error_verdict'])} | {_pct(o['blocked_error'])} "
+        f"| {_pct(o['blocked_correct'])} |"
+    )
+    lines += [
+        "",
+        f"Scored once with model `{run['model_version']}`. **Read this as a specification test, not an accuracy",
+        "estimate.** The generator and the verifier were written together and both were fixed on dev until dev was",
+        "perfect, so the test split shows that the verifier handles the forms and mistakes it was designed for, on",
+        "unseen numbers and phrasings. Real tutors write inequalities in ways this generator does not, and no",
+        "ProcessBench dev problem is a plain one-variable inequality, so real-world coverage is still unmeasured.",
+        "",
+    ]
+    return lines
+
+
+def render(
+    frozen: dict,
+    current: dict,
+    train_m: dict,
+    processbench: list[tuple[str, dict]] | None = None,
+    inequality: list[tuple[str, dict]] | None = None,
+) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
     lat = current.get("api_latency") or frozen.get("api_latency") or {}
@@ -328,7 +420,7 @@ def render(frozen: dict, current: dict, train_m: dict, processbench: list[tuple[
         f"Symbolic verification decides {_pct(cov['test']['coverage'])} / {_pct(cov['test_ood']['coverage'])} of answers.",
         f"- **On hand-written tutor answers (Challenge)**, v1 blocks {_pct(c['hybrid']['point']['catch_block'])} of hallucinations "
         f"and {_pct(c['hybrid']['point']['false_block'])} of correct answers. The verifiers cover {_pct(cov['challenge']['coverage'])}: word problems, "
-        "inequalities, geometry and number theory are out of scope, and those answers are scored ≈0.5 and sent to "
+        "inequalities (verified since v1.2.0), geometry and number theory were out of scope, and those answers are scored ≈0.5 and sent to "
         f"teacher review ({_pct(c['hybrid']['point']['false_flag'])} of correct answers flagged, none blocked).",
         f"- **Surface text carries no signal.** The text-only classifier scores AUROC {t['text_only']['point']['auroc']:.2f} / {o['text_only']['point']['auroc']:.2f} / "
         f"{c['text_only']['point']['auroc']:.2f}. In HG-Bench, hedges and confident phrasing are sampled independently of correctness, so a",
@@ -421,6 +513,7 @@ def render(frozen: dict, current: dict, train_m: dict, processbench: list[tuple[
             p = cur[s]["systems"]["hybrid"]["point"]
             lines.append(f"| {s} | {p['auroc']:.3f} | {_pct(p['catch_block'])} | {_pct(p['false_block'])} | {_pct(cur[s]['verifier']['coverage'])} |")
     lines += ["", *processbench_section(processbench or [])]
+    lines += inequality_section(inequality or [])
     lines += [
         "",
         "## Threats to validity",
@@ -450,7 +543,7 @@ def main() -> None:
     fig_rates(frozen, ASSETS / "results-blocked.png")
     fig_reliability(RESULTS / "predictions_frozen", ASSETS / "results-reliability.png")
     fig_error_types(frozen, ASSETS / "results-error-types.png")
-    (DOCS / "results.md").write_text(render(frozen, current, train_m, load_processbench()), encoding="utf-8")
+    (DOCS / "results.md").write_text(render(frozen, current, train_m, load_processbench(), load_inequality()), encoding="utf-8")
     print("docs/results.md and docs/assets/results-*.png written")
 
 

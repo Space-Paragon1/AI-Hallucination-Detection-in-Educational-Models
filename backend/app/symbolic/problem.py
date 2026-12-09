@@ -32,7 +32,9 @@ from backend.app.symbolic.parser import (
 )
 
 CALCULUS_KINDS = {"derivative", "integral", "definite_integral", "limit"}
-ALGEBRA_KINDS = {"equation", "system", "simplify"}
+ALGEBRA_KINDS = {"equation", "system", "simplify", "inequality"}
+INEQUALITY_OPS = ("<=", ">=", "<", ">")
+_INEQUALITY_SPLIT = re.compile(r"(<=|>=|<|>)")
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,8 @@ class Problem:
     note: str = ""
     goal: str = ""  # for expressions: evaluate | simplify | expand | factor
     letters: frozenset[str] = field(default_factory=frozenset)
+    # Inequalities: (lhs, op, rhs) with op in INEQUALITY_OPS; a compound "a < x + 1 <= b" has two.
+    relations: tuple[tuple[sp.Expr, str, sp.Expr], ...] = ()
 
     @property
     def domain(self) -> str:
@@ -68,6 +72,11 @@ class Problem:
             return f"Solve {sp.sstr(lhs)} = {sp.sstr(rhs)} for {self.variable}"
         if self.kind == "system":
             return f"Solve a system of {len(self.equations)} equations"
+        if self.kind == "inequality":
+            parts = [sp.sstr(self.relations[0][0])]
+            for _, op, rhs in self.relations:
+                parts += [op, sp.sstr(rhs)]
+            return f"Solve {' '.join(parts)} for {self.variable}"
         if self.expr is not None:
             return f"{self.kind.replace('_', ' ').capitalize()} of {sp.sstr(self.expr)}"
         return self.kind
@@ -258,12 +267,15 @@ def _parse_integral(q: str) -> Problem | None:
     return Problem("integral", raw=q, variable=symbol, expr=expr)
 
 
+_PROSE_IN_EXPR = re.compile(r"\b(?:of|the|as|when|for|where|and|is|at|by|with)\b", re.I)
+
+
 def _parse_limit(q: str) -> Problem | None:
     if not re.search(r"\blim(?:it)?(?![a-z])", q, re.I):
         return None
     patterns = [
-        r"lim\s*_?\s*[{(]?\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}\s]+?)\s*[})]?\s+(?P<e>.+)$",
-        r"lim\s*_?\s*\{\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}]+)\}\s*(?P<e>.+)$",
+        r"lim\s*_?\s*[{(]?\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}\s]+?)\s*[})]?\s+(?:of\s+)?(?P<e>.+)$",
+        r"lim\s*_?\s*\{\s*(?P<v>[a-z])\s*->\s*(?P<p>[^}]+)\}\s*(?:of\s+)?(?P<e>.+)$",
         r"limit\s+of\s+(?P<e>.+?)\s+as\s+(?P<v>[a-z])\s+(?:->|approaches|goes\s+to|tends\s+to)\s+(?P<p>.+?)\s*[?.]?$",
         r"limit\s+as\s+(?P<v>[a-z])\s+(?:->|approaches|goes\s+to|tends\s+to)\s+(?P<p>\S+?)\s*,?\s+of\s+(?P<e>.+)$",
     ]
@@ -271,9 +283,13 @@ def _parse_limit(q: str) -> Problem | None:
         m = re.search(pattern, q, re.I)
         if not m:
             continue
+        expr_text = _clean_expr_text(m.group("e"))
+        if _PROSE_IN_EXPR.search(expr_text):
+            # "of", "the", "as" inside the expression would be parsed as products of letters (o*f).
+            return Problem("unknown", raw=q, note="limit expression mixed with prose")
         try:
             var = m.group("v")
-            expr = parse_math(_clean_expr_text(m.group("e")), {var})
+            expr = parse_math(expr_text, {var})
             point, direction = _parse_point(m.group("p"))
         except MathParseError as exc:
             return Problem("unknown", raw=q, note=f"limit: {exc}")
@@ -313,6 +329,35 @@ def _parse_evaluate(q: str) -> Problem | None:
     if expr.free_symbols:
         return Problem("simplify", raw=q, expr=expr, variables=tuple(sorted(expr.free_symbols, key=lambda s: s.name)), goal=goal)
     return Problem("evaluate", raw=q, expr=expr, goal="evaluate")
+
+
+def _parse_inequality(q: str) -> Problem | None:
+    """One inequality in one variable: ``2x + 3 < 7``, ``|x - 1| >= 2``, ``-3 < 2x + 1 <= 7``."""
+    if _EQUATION_SIGN.search(q) or "->" in q:
+        return None
+    spans = [s for s in extract_math_spans(q) if _INEQUALITY_SPLIT.search(s)]
+    if len(spans) != 1:
+        return None if not spans else Problem("unknown", raw=q, note="several inequalities")
+    parts = _INEQUALITY_SPLIT.split(spans[0])
+    sides, ops = [p.strip() for p in parts[0::2]], parts[1::2]
+    if len(ops) > 2 or not all(sides):
+        return Problem("unknown", raw=q, note="inequality chain not supported")
+    if len(ops) == 2 and {ops[0][0], ops[1][0]} != {"<"} and {ops[0][0], ops[1][0]} != {">"}:
+        return Problem("unknown", raw=q, note="inequality chain in mixed directions")
+    explicit = re.search(r"\b(?:for|solve\s+for)\s+(?P<v>[a-z])\b", q, re.I)
+    letters = {explicit.group("v")} if explicit else set()
+    try:
+        exprs = [parse_math(s, letters) for s in sides]
+    except MathParseError as exc:
+        return Problem("unknown", raw=q, note=f"inequality: {exc}")
+    symbols = set().union(*(e.free_symbols for e in exprs))
+    if len(symbols) != 1 or (explicit and sp.Symbol(explicit.group("v")) not in symbols):
+        return Problem("unknown", raw=q, note="inequality without a single unknown")
+    var = next(iter(symbols))
+    if len(ops) == 2 and (exprs[0].free_symbols or exprs[2].free_symbols):
+        return Problem("unknown", raw=q, note="compound inequality with the unknown outside the middle")
+    relations = tuple((exprs[i], ops[i], exprs[i + 1]) for i in range(len(ops)))
+    return Problem("inequality", raw=q, variable=var, variables=(var,), relations=relations)
 
 
 def _parse_equations(q: str) -> Problem | None:
@@ -361,7 +406,7 @@ def parse_problem(question: str) -> Problem:
     q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
     if not q:
         return Problem("unknown", raw=question, note="empty question")
-    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_equations, _parse_evaluate):
+    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_equations, _parse_evaluate):
         problem = parser(q)
         if problem is not None:
             return _scope_gate(problem, q)
@@ -396,6 +441,9 @@ _KIND_WORDS = {
     "limit": {"limit", "as", "approaches", "goes", "tends", "to", "when", "from", "left", "right", "negative",
               "positive", "function"},
     "evaluate": {"evaluate", "simplify", "expression", "numerical", "following"},
+    "inequality": {"solve", "for", "inequality", "inequalities", "all", "real", "values", "numbers", "number",
+                   "which", "that", "such", "satisfy", "satisfies", "solution", "solutions", "set", "interval",
+                   "notation", "write", "using", "in", "following"},
     "simplify": {"simplify", "expand", "factor", "completely", "fully", "expression", "following", "multiply",
                  "out"},
 }
@@ -416,6 +464,11 @@ def _scope_gate(problem: Problem, q: str) -> Problem:
     extra = unmodelled_words(problem.kind, q)
     if extra:
         return Problem("unknown", raw=q, note="question has conditions the verifier does not model: " + ", ".join(extra[:6]))
+    if problem.kind == "inequality":
+        # "If x > 0, what is ..." or "where y = 3": anything besides the inequality is an unmodelled condition.
+        stray = [s for s in extract_math_spans(q) if not _INEQUALITY_SPLIT.search(s) and not _LETTERS_ONLY.fullmatch(s)]
+        if stray:
+            return Problem("unknown", raw=q, note=f"question uses expressions outside its inequality: {stray[0]}")
     if problem.kind in ("equation", "system"):
         # "If x = 3, what is x^2 + 1?" is an evaluation, not the equation x = 3.
         stray = [s for s in extract_math_spans(q) if not _EQUATION_SIGN.search(s) and not _LETTERS_ONLY.fullmatch(s)]
@@ -423,6 +476,8 @@ def _scope_gate(problem: Problem, q: str) -> Problem:
             return Problem("unknown", raw=q, note=f"question uses expressions outside its equations: {stray[0]}")
     symbols: set[sp.Symbol] = set(problem.expr.free_symbols) if problem.expr is not None else set()
     for lhs, rhs in problem.equations:
+        symbols |= (lhs - rhs).free_symbols
+    for lhs, _, rhs in problem.relations:
         symbols |= (lhs - rhs).free_symbols
     if sp.Symbol("i") in symbols and problem.variable != sp.Symbol("i"):
         return Problem("unknown", raw=q, note="complex numbers are not supported")

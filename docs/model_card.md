@@ -1,4 +1,4 @@
-# Model card: Hallucination Guard risk model v1.1.0
+# Model card: Hallucination Guard risk model v1.2.0
 
 Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
 `backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
@@ -31,7 +31,7 @@ Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed ar
 - **Secondary**: offline auditing of tutor-model outputs (batch API, CSV export) and collecting teacher
   labels.
 - **Out of scope**: grading student work, any high-stakes decision about a student, non-math content,
-  and math outside the verified problem types (word problems, inequalities, proofs), where the output is
+  and math outside the verified problem types (word problems, geometry, proofs), where the output is
   `unverified` with risk in [0.50, 0.59] (always reviewed).
 
 ## Training data

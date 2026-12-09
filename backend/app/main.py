@@ -27,6 +27,7 @@ logger = logging.getLogger("hallucination_guard")
 PROBLEM_KINDS = [
     "equation",
     "system",
+    "inequality",
     "derivative",
     "integral",
     "definite_integral",
