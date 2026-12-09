@@ -122,6 +122,10 @@ CASES = [
     ("Solve x^2 - 6x + 9 > 0.", "All real numbers except -3.", "incorrect"),
     ("Solve x^2 - 6x + 9 > 0.", "All real numbers.", "incorrect"),
     ("Solve x^2 - 6x + 9 <= 0.", "(x - 3)^2 <= 0, so x = 3.", "correct"),
+    # Setup and conclusion in one sentence; a tested point is not the claim.
+    ("Solve x^2 - 5x + 6 < 0.", "Critical points 2 and 3, so x < 2 or x > 3.", "incorrect"),
+    ("Solve x^2 - 5x + 6 < 0.", "The critical points are 2 and 3, so 2 < x < 3.", "correct"),
+    ("Solve x^2 - 5x + 6 < 0.", "2 < x < 3. Test x = 0: 6 > 0, so x = 0 is not a solution.", "correct"),
 ]
 
 

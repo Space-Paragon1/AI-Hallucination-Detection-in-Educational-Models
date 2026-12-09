@@ -137,6 +137,8 @@ the first push.
       ProcessBench dev one detection is lost, and it was right for the wrong reason: `\gcd(6^210^2, 15^4)`
       (meaning 6²·10²) was read as 6^(210²), and the guard said the answer should be 81 (it is 225); it now
       abstains. Dev recall 12.4% → 12.2%, still no false alarm
+- [x] Inequality claims: "critical points 2 and 3, so x < 2 or x > 3" is read from the conclusion (the
+      setup words had hidden the whole sentence), and "x = 0 is not a solution" is not a claim
 
 ## Next
 

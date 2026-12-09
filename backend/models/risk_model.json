@@ -1,7 +1,7 @@
 {
  "format": "hallucination-guard/logreg-isotonic@1",
- "version": "1.2.0+3944ca36be29",
- "created_at": "2026-12-09T10:07:13+00:00",
+ "version": "1.2.0+0bc93d10947d",
+ "created_at": "2026-12-09T10:12:05+00:00",
  "features": [
   "final_pass",
   "final_fail",
@@ -138,7 +138,7 @@
   "n_train_rows": 4996,
   "calibration": "isotonic on HG-Bench dev (original + masked)",
   "regularization_C": 0.5,
-  "verifier_code_version": "3944ca36be29",
+  "verifier_code_version": "0bc93d10947d",
   "benchmark_manifest_sha256_16": "eb3f7a701f8ad528"
  },
  "metrics": {

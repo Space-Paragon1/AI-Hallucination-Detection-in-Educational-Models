@@ -40,6 +40,14 @@ _NOT_A_CLAIM = re.compile(
     r"critical|boundary|endpoints?|zeros?|roots?)\b",
     re.I,
 )
+_CONCLUSION = re.compile(
+    r"\b(?:so|therefore|thus|hence|giving|which\s+gives|the\s+solution(?:\s+set)?\s+is|the\s+answer\s+is|"
+    r"final\s+answer)\b",
+    re.I,
+)
+_NOT_SOLUTION = re.compile(
+    r"\b(?:not\s+(?:a\s+)?solutions?|is\s*n't\s+a\s+solution|fails|does\s*n[o']?t\s+(?:work|satisfy|hold))\b", re.I
+)
 _STATED_FALSE = re.compile(r"\b(?:false|wrong|incorrect|not\s+(?:true|correct|valid)|reject|discard|contradiction)\b|✗|❌", re.I)
 
 
@@ -296,11 +304,16 @@ def _claim_region(answer: str, var: sp.Symbol) -> tuple[Claim, str] | None:
         claim = parse_claim(normalize_text(boxed), var)
         return (claim, "boxed") if claim else None
     for step in reversed(split_steps(normalize_text(answer))):
-        if _NOT_A_CLAIM.search(step) or _STATED_FALSE.search(step):
-            continue
-        claim = parse_claim(step, var)
-        if claim is not None:
-            return claim, "last_claim"
+        # "Critical points 2 and 3, so x < 2 or x > 3": the part after the last conclusion word is the claim,
+        # even when the part before it is setup.
+        marks = list(_CONCLUSION.finditer(step))
+        candidates = [step[marks[-1].end() :]] if marks else []
+        for text in [*candidates, step]:
+            if _NOT_A_CLAIM.search(text) or _STATED_FALSE.search(text) or _NOT_SOLUTION.search(text):
+                continue
+            claim = parse_claim(text, var)
+            if claim is not None:
+                return claim, "last_claim"
     return None
 
 
