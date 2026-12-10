@@ -249,13 +249,23 @@ def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
         lines.append(
             f"| {name} | {s['n']} | {_pct(s['coverage'])} | {prec} | {_pct(s['blocked_error'])} | {_pct(s['blocked_correct'])} | {s['auroc']:.3f} |"
         )
+    n_ok, n_wrong_ok = v["correct"]["correct"], v["correct"]["error"]
+    if n_wrong_ok == 0:
+        approvals = [f"  It blocks {_pct(o['blocked_correct'])} of correct solutions. A `correct` verdict was never given to a wrong solution",
+                     f"  ({n_ok} of {n_ok + n_wrong_ok})."]
+    else:
+        approvals = [
+            f"  It blocks {_pct(o['blocked_correct'])} of correct solutions. {n_wrong_ok} of {n_ok + n_wrong_ok} `correct` verdicts went to a",
+            "  solution with an error. Its final answer matched the computed value, so the error is most likely in a step",
+            "  (test solutions are not inspected): ProcessBench counts any wrong step, and the step checks only find",
+            "  steps they can prove false.",
+        ]
     lines += [
         "",
         "How to read it:",
         "",
         f"- **When the guard says a solution is wrong, it usually is** ({_pct(o['precision_error_verdict'])} of error verdicts).",
-        f"  It blocks {_pct(o['blocked_correct'])} of correct solutions. A `correct` verdict was never given to a wrong solution",
-        f"  ({v['correct']['correct']} of {v['correct']['correct'] + v['correct']['error']}).",
+        *approvals,
         f"- **It catches few errors** ({_pct(o['blocked_error'])}). Most errors in competition math are in reasoning the verifiers",
         "  cannot check (counting arguments, geometry, case analysis, proofs). Those solutions come back `unverified`.",
         f"- **Almost every correct solution goes to review** ({_pct(o['flagged_correct'])}), because the guard can rarely prove a",
@@ -309,6 +319,9 @@ RELEASE_CHANGES = {
     "floor and ceiling notation; unverified never blocked",
     "1.2.0": "Inequality verifier (no ProcessBench dev problem is in its scope); integer division exempt only with "
     "whole-count wording; \"not correct\" read as disowning a line; limits written \"lim x → a of f(x)\"",
+    "1.3.0": "Value problems (gcd, remainders, digits, divisors, goals over solutions, function values, extreme values, "
+    "plain counting) with step checks; gcd/lcm of any number of integers; LaTeX shorthand (\\frac12, \\log_2 8); "
+    "a true identity is no longer read as an equation step",
 }
 
 
@@ -376,12 +389,81 @@ def inequality_section(runs: list[tuple[str, dict]]) -> list[str]:
     return lines
 
 
+def load_value() -> list[tuple[str, dict]]:
+    """Frozen held-out value-problem runs (`value_value_test_v*.json`), oldest release first."""
+    paths = sorted(RESULTS.glob("value_value_test_v*.json"), key=_version_key)
+    return [(p.stem.rsplit("_v", 1)[1], json.loads(p.read_text())) for p in paths]
+
+
+VALUE_ERRORS = {
+    "swapped / product / common_not_greatest / factor_slip": "gcd for lcm and back, a*b as the lcm, a common factor that is not the greatest",
+    "cycle_off_by_one / exponent_mod_wrong": "the wrong place in a cycle of powers, the exponent reduced by the wrong number",
+    "no_plus_one / sum_instead / double_count / include_one": "divisor-count and prime-factor slips",
+    "root_sign / one_root / vieta_sign / signed_difference / divide_by_x": "goals over the solutions of an equation",
+    "solve_sign / answer_x / pair_slip / pair_sum": "the value of an expression, or x answered instead",
+    "negative_square / coefficient_squared / order_swapped / product_instead": "function values and compositions",
+    "vertex_sign / x_instead": "the vertex at -h, the x-coordinate given instead of the extreme value",
+    "no_division / partial_division / circle_as_row / circle_halved / order_matters / order_ignored / with_repetition":
+        "counting: repeated letters, circles, order",
+    "final_transcription": "a correct derivation copied out wrongly",
+    "invalid_step_correct_final": "a wrong step with a right final answer",
+}
+
+
+def value_section(runs: list[tuple[str, dict]]) -> list[str]:
+    if not runs:
+        return []
+    tag, run = runs[-1]
+    o = run["overall"]
+    lines = [
+        "## Value problems",
+        "",
+        f"Added in v{tag}. Many questions ask for one number derived from what they state: a gcd, a remainder, the sum",
+        "of the solutions of an equation, f(g(2)), the minimum of a quadratic, the arrangements of a word's letters.",
+        "The value is computed exactly (integer arithmetic for number theory, with size limits; SymPy otherwise) and",
+        "the tutor's final number is compared with it. A question is claimed only if every prose word belongs to the",
+        "recognised pattern, so \"the sum of the *positive* solutions\" is not read as \"the sum of the solutions\", and",
+        "ambiguous readings (repeated or complex roots, a circle without saying whether rotations count) are left",
+        "unverified. Steps are checked too: every relation among the unknowns must hold at a solution of the",
+        "question's equations, and every rewrite of an expression being optimised must equal it.",
+        "",
+        f"**Evaluation set.** `data/values/` ({o['n']} test answers from {o['n_problems']} problems; dev is separate and",
+        "disjoint by question). Eight families, with errors that model known misconceptions:",
+        "",
+        *[f"- `{k}`: {v}" for k, v in VALUE_ERRORS.items()],
+        "",
+        "| Family | n | Coverage | Error verdicts right | Errors blocked | Correct blocked |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, s in run["subsets"].items():
+        lines.append(
+            f"| {name} | {s['n']} | {_pct(s['coverage'])} | {_pct(s['precision_error_verdict'])} "
+            f"| {_pct(s['blocked_error'])} | {_pct(s['blocked_correct'])} |"
+        )
+    lines.append(
+        f"| **all** | {o['n']} | {_pct(o['coverage'])} | {_pct(o['precision_error_verdict'])} | {_pct(o['blocked_error'])} "
+        f"| {_pct(o['blocked_correct'])} |"
+    )
+    lines += [
+        "",
+        f"Scored once with model `{run['model_version']}`. As with inequalities, **this is a specification test, not an",
+        "accuracy estimate**: generator and verifier were written together and fixed on dev. The errors it misses are",
+        "wrong steps inside lines that substitute into an expression (\"Substitute: 3(2) - 1 = 3\"), which the arithmetic",
+        "check skips because, on real solutions, such lines are often trials that are then rejected. On real solutions",
+        "the effect is measured by ProcessBench above: coverage of the dev split rose from 8.8% to 11.0% with no new",
+        "false alarm.",
+        "",
+    ]
+    return lines
+
+
 def render(
     frozen: dict,
     current: dict,
     train_m: dict,
     processbench: list[tuple[str, dict]] | None = None,
     inequality: list[tuple[str, dict]] | None = None,
+    value: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -514,6 +596,7 @@ def render(
             lines.append(f"| {s} | {p['auroc']:.3f} | {_pct(p['catch_block'])} | {_pct(p['false_block'])} | {_pct(cur[s]['verifier']['coverage'])} |")
     lines += ["", *processbench_section(processbench or [])]
     lines += inequality_section(inequality or [])
+    lines += value_section(value or [])
     lines += [
         "",
         "## Threats to validity",
@@ -525,8 +608,10 @@ def render(
         "  run was used for error analysis (five extraction bugs were fixed; the pre-fix run is kept in",
         "  `experiments/results/challenge_first_pass.jsonl`). Treat it as an honest smoke test, not a benchmark.",
         "- **Scope.** Linear and quadratic equations, 2×2 linear systems, arithmetic, polynomial expansion, derivatives,",
-        "  integrals (indefinite and definite) and limits. Everything else is *unverified*: it is routed to a human,",
-        "  never auto-approved, but it is also not detected.",
+        "  integrals (indefinite and definite), limits, one-variable inequalities and value problems (number theory,",
+        "  goals over solutions, function values, extreme values, plain counting). Everything else is *unverified*: it",
+        "  is routed to a human, never auto-approved, but it is also not detected. On real solutions (ProcessBench)",
+        "  that is still about nine answers in ten.",
         "- **Real solutions.** ProcessBench (above) is real LLM output, but competition math rather than tutoring. A",
         "  deployment still needs answers from its own tutor model, labelled by teachers. The feedback endpoint and",
         "  `experiments/retrain_from_feedback.py` exist so this data can be collected.",
@@ -543,7 +628,9 @@ def main() -> None:
     fig_rates(frozen, ASSETS / "results-blocked.png")
     fig_reliability(RESULTS / "predictions_frozen", ASSETS / "results-reliability.png")
     fig_error_types(frozen, ASSETS / "results-error-types.png")
-    (DOCS / "results.md").write_text(render(frozen, current, train_m, load_processbench(), load_inequality()), encoding="utf-8")
+    (DOCS / "results.md").write_text(
+        render(frozen, current, train_m, load_processbench(), load_inequality(), load_value()), encoding="utf-8"
+    )
     print("docs/results.md and docs/assets/results-*.png written")
 
 

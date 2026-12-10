@@ -97,6 +97,16 @@ The same evaluation script and metrics as ProcessBench, without the step-locatio
 answers have no expert step labels). The set is separate from HG-Bench and is not used to train the risk
 model.
 
+## Value problems
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate (seed 2028) | `python -m experiments.benchmark.values` | `data/values/value_dev.jsonl`, `value_test.jsonl`, `manifest.json` |
+| 2. Development | `make eval-values` | `experiments/results/value_value_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split value_test --freeze vX.Y.Z` | `experiments/results/value_value_test_vX.Y.Z.json` |
+
+As for inequalities: same script and metrics, no step-location metrics, not used for training.
+
 ## Feedback loop
 
 ```bash

@@ -29,10 +29,13 @@ WORD_PROBLEM = "A baker sells muffins in boxes. How many muffins does she sell i
         ("Solve for x: x^2 - 5x + 6 = 0", "equation"),
         ("Find the derivative of x^2 sin(x).", "derivative"),
         (r"Compute $\dbinom{182}{180}$.", "evaluate"),
-        # Extra conditions the verifier would ignore -> not claimed.
-        ("Find the sum of the solutions of x^2 - 5x + 6 = 0.", "unknown"),
-        ("Find the positive integer x such that 4x^3 - 41x^2 + 10x = 1989.", "unknown"),
-        ("Find the remainder when 2^100 is divided by 7.", "unknown"),
+        # A goal on top of the equation is a value problem (the goal is computed, not ignored) ...
+        ("Find the sum of the solutions of x^2 - 5x + 6 = 0.", "value"),
+        ("Find the positive integer x such that 4x^3 - 41x^2 + 10x = 1989.", "value"),
+        ("Find the remainder when 2^100 is divided by 7.", "value"),
+        # ... but a condition no pattern models is still not claimed.
+        ("Find the sum of the positive solutions of x^2 - 5x + 6 = 0.", "unknown"),
+        ("Find the sum of the solutions of x^2 - 5x + 6 = 0 in the interval [0, 2].", "unknown"),
         # The imaginary unit is not a real variable.
         ("Solve i^2 + x = 3.", "unknown"),
     ],
@@ -150,8 +153,11 @@ def test_generic_arithmetic(answer, verdict):
     assert analyze(WORD_PROBLEM, answer).verdict == verdict
 
 
-def test_generic_mode_skips_modular_problems():
-    assert analyze("Find the remainder when 17 is divided by 5.", "17 = 2 (mod 5), and 3 * 4 = 2 mod 5.").verdict == "unverified"
+def test_modular_steps_are_not_read_as_arithmetic():
+    # The final remainder is checked; "3 * 4 = 2 mod 5" is not an arithmetic error.
+    result = analyze("Find the remainder when 17 is divided by 5.", "17 = 2 (mod 5), and 3 * 4 = 2 mod 5.")
+    assert result.verdict == "correct"
+    assert not [c for c in result.checks if c.name == "arithmetic"]
 
 
 def test_integer_division_is_exempt_only_with_whole_count_language():

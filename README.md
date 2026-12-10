@@ -38,7 +38,7 @@ Read these with three caveats, all spelled out in the results doc:
 - **HG-Bench is synthetic**, and its families are the ones the verifiers support. Perfect in-scope
   numbers show the verifiers handle these problem types across notations. They do not show every tutor
   answer is covered.
-- **Out-of-scope problems** (word problems, geometry, counting) come back `unverified`. They are
+- **Out-of-scope problems** (word problems, geometry, most counting) come back `unverified`. They are
   sent to review (risk 0.50-0.59) and never auto-approved or blocked, but they are not detected either.
   That is why Challenge recall was 82%, not 100%, in the frozen v1.0.0 run.
 
@@ -50,19 +50,23 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | **v1.2.0** |
-|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | **87.9%** |
-| Correct solutions blocked | 54.0% | 2.3% | **2.4%** |
-| Wrong solutions approved as `correct` | 4 | 0 | **0** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | **v1.3.0** |
+|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | **87.2%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | **2.6%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | **1²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
+² Of 57 solutions labelled `correct`. ProcessBench counts a solution as wrong if any step is wrong, even
+when the final answer is right; v1.3.0 checks the final number of many more problems, and on dev the
+same pattern appears twice (`y = √36 = 6`, losing `y = −6`, before a right final answer). Test solutions are
+not inspected, so this cause is the likely one, not a confirmed one.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
-is right 88% of the time. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
+is right 87% of the time. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
 
 ### Inequalities
 
@@ -72,6 +76,18 @@ reversing the sign after dividing by a negative, a wrong endpoint, solving only 
 "and" for "or"), the held-out split of 960 answers is decided and classified correctly in every case. The
 generator and the verifier were written together, so this shows the verifier meets its specification; it
 is not an estimate of accuracy on real tutor output. See [docs/results.md](docs/results.md#inequalities).
+
+### Value problems
+
+v1.3.0 verifies questions whose answer is one number derived from what they state: gcd and lcm,
+remainders and last digits, divisor counts, the sum or largest of an equation's solutions, "if 3x + 7 = 22,
+what is 2x − 1?", f(g(2)), the minimum of a quadratic, and plain counting (the letters of BANANA, a
+committee of 3 from 10, 8 people around a table with rotations equivalent). A question is claimed only when
+every word belongs to the pattern, so "the sum of the *positive* solutions" or a seating with "adjacent"
+stays unverified. On a generated set of eight families (1,920 held-out answers), every answer is decided,
+no correct answer is blocked and 98.4% of wrong ones are; the misses are wrong steps inside "Substitute:"
+lines, which the arithmetic check skips on purpose. On ProcessBench dev, coverage rose from 8.8% to 11.0%
+with no new false alarm. See [docs/results.md](docs/results.md#value-problems).
 
 ## Quick start
 
@@ -143,6 +159,7 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Definite integrals | wrong value, swapped bounds |
 | Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
 | Inequalities in one variable: linear, compound (`-3 < 2x + 1 ≤ 7`), `\|x − a\|`, quadratic, rational | sign not reversed after dividing by a negative, endpoint wrongly included, one case of an absolute value, "and" for "or", the inside for the outside, an invalid step with a right answer |
+| Value problems: gcd, lcm, remainders, digits, divisors; sum / product / largest / number of solutions; an expression given equations; function values; minimum and maximum; plain counting | wrong number; a root that is not one (`x = 4` when the roots are 2 and 3) anywhere in the work; a wrong completed square; lcm for gcd, `n!` without dividing for repeated letters, a circle counted as a row |
 | Numeric claims in **any** solution, including problems it cannot solve | `12 × 7 = 74` in a word problem, `C(10, 3) = 130`, `5! = 100` |
 
 Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`, `\binom`,
@@ -190,6 +207,7 @@ More detail: [architecture](docs/architecture.md) · [benchmark datasheet](docs/
 make reproduce   # benchmark → verification → v0.2 baseline → train → evaluate → docs/results.md
 make eval-real   # download ProcessBench (pinned, hash-checked) and score the dev split
 make eval-ineq   # regenerate the inequality set and score its dev split
+make eval-values # regenerate the value-problem set and score its dev split
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -205,9 +223,10 @@ data/benchmark/     HG-Bench splits + manifest (hashes, leakage audit)
 data/challenge/     72 hand-written tutor answers
 data/legacy/        v0.2 datasets and generators, kept for the baseline
 data/inequalities/  inequality evaluation set (generated; dev and test)
+data/values/        value-problem evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
-experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the inequality set
+experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the generated sets
 frontend/           React + Vite reviewer console (single + batch, history, feedback)
 docs/               results, architecture, datasheet, model card, technical report
 tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
@@ -215,12 +234,16 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 
 ## Limitations
 
-- **Scope**: word problems, trigonometric equations with infinitely many solutions, counting, geometry,
-  matrices and proofs are not verified beyond their arithmetic. Inequalities are verified in one variable
-  over the reals; systems of inequalities, regions in the plane and integer conditions ("the smallest
-  integer x") are out of scope. On real competition
-  solutions (ProcessBench) the verifiers decide about 8% of solutions and catch about 9% of errors; the
-  rest go to review.
+- **Scope**: word problems, trigonometric equations with infinitely many solutions, counting with
+  conditions (adjacency, reflections, identical objects), geometry, matrices and proofs are not verified
+  beyond their arithmetic. Inequalities are verified in one variable over the reals; systems of
+  inequalities, regions in the plane and integer conditions ("the smallest integer x") are out of scope.
+  On real competition solutions (ProcessBench) the verifiers decide about 9% of solutions and catch about
+  9% of errors; the rest go to review.
+- **A right final number is not a right solution**: for value problems the final number is exact, but the
+  step checks only test that each relation holds at *some* solution, so a step that silently drops a root
+  (`y = √36 = 6`) before a right answer passes. On ProcessBench test this let one wrong solution through as
+  `correct` in v1.3.0.
 - **Risk score off-distribution**: the model was trained on synthetic answers. On real solutions it
   barely ranks unverified answers (AUROC 0.56), so the verdict, not the score, carries the signal there.
 - **Evaluation data**: HG-Bench is generated and ProcessBench is competition math, not tutoring. The

@@ -34,6 +34,7 @@ PROBLEM_KINDS = [
     "limit",
     "evaluate",
     "simplify",
+    "value",
 ]
 
 

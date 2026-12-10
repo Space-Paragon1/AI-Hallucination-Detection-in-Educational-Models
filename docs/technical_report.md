@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.2.0*
+*Technical report, v1.3.0*
 
 ## Abstract
 
@@ -16,9 +16,9 @@ hallucinated answers without blocking any correct answer. The previous version o
 reported AUROC 1.000 on a leaky split, scores AUROC 0.48 to 0.50 on the same data. On 72 hand-written
 tutor answers that include out-of-scope problems, recall is 81.8% with no correct answer blocked; every
 miss is an out-of-scope problem routed to human review. On 2,439 held-out real LLM solutions to competition
-problems (ProcessBench), the scope is the limit: the guard decides 7.8% of solutions and blocks 8.9% of
-wrong ones, but 88.2% of its error verdicts are right, 2.3% of correct solutions are blocked, and no wrong
-solution is labelled correct.
+problems (ProcessBench), the scope is the limit: the guard decides 9.4% of solutions and blocks 9.4% of
+wrong ones; 87.2% of its error verdicts are right, 2.6% of correct solutions are blocked, and one wrong
+solution in 2,439 is labelled correct (a right final number after a wrong step).
 
 ## 1. Problem
 
@@ -184,6 +184,14 @@ v1.2.0 (inequalities and three small fixes made on dev) was scored the same way:
 87.9%, correct solutions blocked 2.4%, wrong solutions blocked 9.1%, coverage 8.1%, none labelled `correct`
 wrongly. No ProcessBench dev problem is a plain one-variable inequality, so the change is within noise.
 
+v1.3.0 (value problems, §8) raised dev coverage from 8.8% to 11.0% with no new false alarm. On test:
+coverage 8.1% → 9.4%, wrong solutions blocked 9.1% → 9.4%, error verdicts right 87.9% → 87.2%, correct
+solutions blocked 2.4% → 2.6% (95% CI 1.5–4.0%), AUROC 0.564 → 0.573, and one wrong solution labelled
+`correct`, the first since v1.0.0. Test solutions are not inspected, but dev has two solutions of the same
+kind: the final number is right and a step is wrong (`y = √36 = 6`, which drops `y = −6`, for "the greatest
+possible value of y³"). ProcessBench labels these wrong; the final-answer check cannot, and the value step
+check (§8) only asks that a relation hold at *some* solution.
+
 Three findings. First, the v1.0.0 scope was too generous: questions with conditions the verifier did not
 model ("the largest solution", "a positive integer") were solved as if the condition were absent, and
 numeric relations in prose were read as claims. Most v1.0.0 error verdicts on correct solutions came from
@@ -218,10 +226,58 @@ was decided and classified correctly in every case. Since the generator and the 
 together, this is a specification test: it shows the verifier handles the intended forms and mistakes on
 unseen problems and phrasings, not that it handles the ways real tutors write inequalities.
 
-## 8. Limitations and next steps
+## 8. Value problems
 
-- **Coverage of real solutions.** On ProcessBench the verifiers decide 8.1% of solutions. Raising this
-  needs more problem types (counting, number theory), not looser checks.
+Many questions ask for a number derived from what they state rather than for the solution itself: "the
+sum of the solutions of (x + 3)² = 121", "the remainder when 2²⁰⁰⁵ is divided by 7", "if 3x + 7 = 22, what
+is 2x − 1?". Before v1.3.0 these were out of scope by design: the scope gate refused to read "the sum of
+the solutions" as "solve", since a verdict about the wrong question is worse than none. The `value` kind
+computes the asked number exactly and compares the tutor's final number with it.
+
+*Computing the value.* Number theory uses an integer evaluator written for the purpose (recursive
+descent over `+ − × ^ ( ) !`, base-b literals such as `120301232₄`, no `eval`), with limits on factor
+sizes (10¹⁸), exact bits (4,000), exponents and factorials, and modular exponentiation for remainders and
+digits. Goals over solutions use the solution set (`solveset`); a goal is refused when it is ambiguous:
+a repeated root ("the sum of the roots" may count it twice), or complex roots when the question does not
+say "real". Goals that pick one solution (the largest, the positive integer) are not ambiguous. Extreme
+values use SymPy's `maximum`/`minimum` on the stated interval, and are refused unless attained. Counting
+covers only the textbook forms (arrangements of a word, n people in a row, around a table with rotations
+equivalent, committees, distinct offices).
+
+*Scope.* Each pattern consumes the words it understands, and the question is claimed only if what is left
+is instructions ("express your answer in base 10"). So "the sum of the *positive* solutions", "seated
+*adjacent*", or "if they must be of the same gender" are refused. Value parsing runs only when every
+other kind has declined, so no earlier verdict changes.
+
+*Reading the claim.* The claim is the last number in the final region. An assignment (`y = −2`) is a step
+towards the value unless the goal is a variable's value, so "x = 1, y = −2, product = 2" claims 2, not −2.
+
+*Steps.* A value solution mixes the question's conditions with derived quantities, so steps cannot be
+tracked as transformations of one equation (`y³ = 216` is not equivalent to `y² = 36`). Two weaker checks
+are made. Given polynomial equations, every relation among the unknowns must hold at one of their
+solutions, complex ones included; for one unknown this is exact: `gcd(P, R)` has positive degree, where
+`P = 0` is the equation and `R = 0` the relation. For a linear system the relation is evaluated at the
+unique solution. And when the expression being optimised appears in a chain, every rewrite of it must
+equal it (`x² − 6x + 11 = (x − 3)² + 3` fails). Lines that are hypothetical, substituted into or rejected
+are skipped, as in the arithmetic check, and so are indexed unknowns (`x₁ + x₂ = 5`) and coefficients
+(`c = −72`), which name something other than the unknown. These checks catch a wrong root anywhere in the
+work, but not a dropped one: "holds at some solution" is true of `y = 6` when the solutions are ±6.
+
+*Evaluation.* The generated set (`data/values/`, eight families, 1,278 dev and 1,920 test answers) has
+errors modelled on misconceptions. On test, scored once, every answer is decided, no correct answer is
+blocked and 98.4% of wrong answers are. The misses are wrong arithmetic inside "Substitute:" lines, which
+the arithmetic check skips because on real solutions such lines are often trials. Like the inequality set,
+this is a specification test; the real-world effect is the ProcessBench result in §6.
+
+## 9. Limitations and next steps
+
+- **Coverage of real solutions.** On ProcessBench the verifiers decide 9.4% of solutions. Most of the
+  rest is counting with conditions, geometry and case analysis, which need a formalization step
+  (an LLM that translates, never judges) rather than more patterns.
+- **A right number after a wrong step.** For value problems a `correct` verdict means the final number is
+  exact and no step was found wrong, not that every step was checked. The share of steps verified is a
+  model feature, but the model was trained on synthetic data where this case is rare; recalibrating it on
+  real solutions is the next phase.
 - **Synthetic evaluation.** The benchmark's error model was written by the same developers as the
   verifiers. Production tutor errors include misreadings, unit mistakes and word-problem reasoning,
   none of which HG-Bench contains. The most valuable next step is a teacher-labelled sample of real
@@ -230,7 +286,7 @@ unseen problems and phrasings, not that it handles the ways real tutors write in
 - **Scope.** Word problems need semantic parsing of the question. A promising extension is an LLM that
   translates the problem into a formal specification, which the existing verifiers then check, so the
   LLM is never trusted to *judge* correctness itself. Trigonometric equations need periodic solution
-  sets; systems of inequalities and integer conditions are not modelled.
+  sets; systems of inequalities, integer conditions and counting with conditions are not modelled.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

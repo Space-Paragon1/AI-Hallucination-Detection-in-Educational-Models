@@ -27,6 +27,7 @@ from backend.app.symbolic.extract import (
     extract_chains,
     extract_final_region,
     extract_math_spans,
+    split_steps,
 )
 from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.parser import MathParseError, parse_math
@@ -466,6 +467,58 @@ def _verify_expression(problem: Problem, region: FinalRegion) -> FinalResult:
     )
 
 
+def _numeric_candidates(text: str, letters: frozenset[str], keep_assignments: bool) -> list[_Value]:
+    """Every number the text states, in order (the last side of each relation). Unless the goal is the
+    value of a variable, an assignment such as "y = -2" is a step towards the value, not the claim."""
+    out: list[_Value] = []
+    for span in extract_math_spans(text):
+        sides = re.split(r"(?<![<>!])(?:=|≈)(?!=)", span)
+        if not keep_assignments and len(sides) == 2 and re.fullmatch(r"\s*[A-Za-z]\s*", sides[0]):
+            continue
+        side = sides[-1].strip()
+        if not side:
+            continue
+        try:
+            expr = parse_math(side, letters)
+        except MathParseError:
+            continue
+        if not expr.free_symbols:
+            out.append(_Value(expr, side))
+    return out
+
+
+def _verify_value(problem: Problem, region: FinalRegion, answer_norm: str = "") -> FinalResult:
+    """A single number computed from the question: the last number of the final region is the claim.
+
+    "x = 8 or x = -14, so the sum is -6" ends with the claim. When the last number is wrong but an
+    earlier one in the same region is right ("the sum is -6 and the product is -112"), the region is
+    ambiguous and nothing is decided."""
+    truth = problem.expr
+    correction = pretty(truth)
+    letters = frozenset(v.name for v in problem.variables)
+    keep = bool(problem.variables)
+    candidates = _numeric_candidates(region.text, letters, keep)
+    if not candidates and answer_norm:
+        # The region stopped at an assignment ("the value at y = 2/3, which is -82/27"): read the last step.
+        steps = split_steps(answer_norm)
+        candidates = _numeric_candidates(steps[-1], letters, keep) if steps else []
+    if not candidates:
+        return FinalResult(Check("final_answer", INCONCLUSIVE, "Could not find the claimed value."), correction=correction, source=region.source)
+    claim = candidates[-1]
+    ok = values_match(claim.expr, truth, claim.decimals)
+    if ok is None:
+        return FinalResult(Check("final_answer", INCONCLUSIVE, "Could not decide whether the value is correct.", observed=claim.text), correction=correction, claimed=claim.text, source=region.source)
+    if not ok and any(values_match(c.expr, truth, c.decimals) for c in candidates[:-1]):
+        return FinalResult(Check("final_answer", INCONCLUSIVE, "The final answer states several values.", observed=claim.text), correction=correction, claimed=claim.text, source=region.source)
+    msg = f"Verified: the {problem.goal} is {correction}." if ok else f"The {problem.goal} is {correction}, but the answer claims {claim.text}."
+    return FinalResult(
+        Check("final_answer", PASS if ok else FAIL, msg, expected=correction, observed=claim.text),
+        correction=correction,
+        claimed=claim.text,
+        source=region.source,
+    )
+
+
 def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
     if problem.kind == "unknown":
         return FinalResult(
@@ -479,7 +532,7 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
         except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
             return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
     answer_norm = normalize_text(answer)
-    targets = frozenset(v.name for v in problem.variables) if problem.kind in ("equation", "system") else frozenset()
+    targets = frozenset(v.name for v in problem.variables) if problem.kind in ("equation", "system", "value") else frozenset()
     region = extract_final_region(answer, targets)
     if region is None or not region.text:
         return FinalResult(Check("final_answer", INCONCLUSIVE, "The answer does not state a final result."))
@@ -490,6 +543,8 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
             result = _verify_system(problem, region, answer_norm)
         elif problem.kind in ("derivative", "integral", "definite_integral", "limit"):
             result = _verify_calculus(problem, region, answer_norm)
+        elif problem.kind == "value":
+            result = _verify_value(problem, region, answer_norm)
         else:
             result = _verify_expression(problem, region)
     except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
@@ -497,7 +552,7 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
 
     if (
         result.check.status == PASS
-        and problem.kind in ("equation", "evaluate", "system")
+        and problem.kind in ("equation", "evaluate", "system", "value")
         and _APPROX_RE.search(region.text)
     ):
         result.extra.append(

@@ -1,7 +1,7 @@
 {
  "split": "ineq_test",
- "model_version": "1.2.0+f4b3c50cd8b0",
- "verifier_code_version": "f4b3c50cd8b0",
+ "model_version": "1.3.0+6f465e9e943c",
+ "verifier_code_version": "6f465e9e943c",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

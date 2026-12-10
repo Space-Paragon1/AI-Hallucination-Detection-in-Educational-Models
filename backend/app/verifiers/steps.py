@@ -165,7 +165,7 @@ def _numbers_equal(a: sp.Expr, b: sp.Expr, approximate: bool, b_text: str) -> bo
 
 _MODULAR_CONTEXT = re.compile(
     r"remainder|\bmod(?:ulo)?\b|≡|congruen|\b(?:units?|last|ones|tens)\s+digits?|\bbase\b|divisib|\bfloor\b|\bceil"
-    r"|⌊|⌈|\bround(?:ed|ing)?\b|nearest|integer\s+part|percent|%",
+    r"|⌊|⌈|\bround(?:ed|ing)?\b(?!\s+table)|nearest|integer\s+part|percent|%",
     re.I,
 )
 _OPERATOR_WORDS = {
@@ -286,6 +286,135 @@ def verify_arithmetic(answer: str, question: str) -> StepReport:
     return StepReport(checks, verified - failed, failed, len(chains), n_checked)
 
 
+# ---------------------------------------------------------------------------
+# Value problems: relations that must hold
+# ---------------------------------------------------------------------------
+# A value problem's steps mix the question's conditions with derived quantities ("x = 5", "2x - 1 = 9",
+# "the sum is 7"), so steps are not tracked as transformations of one equation. Two claims are checked:
+#   - given polynomial equations, every relation among the unknowns must hold at one of their solutions
+#     (complex ones included): "x = 4" when the roots are 2 and 3 is an error wherever it appears;
+#   - a rewrite of the expression being optimised must equal it ("x^2 - 6x + 11 = (x - 3)^2 + 2").
+# Steps that are hypothetical, substituted into, or rejected are skipped, as in the arithmetic check, and
+# so are relations of indexed unknowns ("x_1 + x_2 = 5"), which name roots rather than the unknown.
+
+_INDEXED = re.compile(r"[A-Za-z]\s*_|\b[A-Za-z]\d|[α-ω]")
+_INEQUALITY = re.compile(r"[<>≤≥≠]")
+
+
+def _merge(a: StepReport, b: StepReport) -> StepReport:
+    return StepReport(a.checks + b.checks, (a.verified_steps | b.verified_steps) - a.failed_steps - b.failed_steps,
+                      a.failed_steps | b.failed_steps, a.n_relations, a.n_checked + b.n_checked)
+
+
+def _holds_at_a_root(relation: sp.Expr, unknowns: tuple[sp.Symbol, ...], equations) -> bool | None:
+    """Does ``relation = 0`` hold at some solution of the equations? None: cannot tell."""
+    try:
+        return _holds_at_a_root_unguarded(relation, unknowns, equations)
+    except Exception:  # SymPy raises many types on unusual input; any of them means "cannot tell"
+        return None
+
+
+def _holds_at_a_root_unguarded(relation: sp.Expr, unknowns: tuple[sp.Symbol, ...], equations) -> bool | None:
+    if len(unknowns) == 1:
+        var = unknowns[0]
+        try:
+            num = sp.together(relation).as_numer_denom()[0]
+            polys = [sp.together(lhs - rhs).as_numer_denom()[0] for lhs, rhs in equations]
+            if not all(p.is_polynomial(var) for p in [num, *polys]):
+                return None
+            common = sp.Poly(polys[0], var)
+            for p in polys[1:]:
+                common = sp.gcd(common, sp.Poly(p, var))
+            if common.degree() < 1:
+                return None  # the equations have no common root: nothing to compare with
+            if sp.expand(num) == 0:
+                return True
+            return sp.gcd(common, sp.Poly(num, var)).degree() >= 1
+        except (sp.PolynomialError, sp.SympifyError, TypeError, ValueError):
+            return None
+    if not all(sp.Poly(lhs - rhs, *unknowns).is_linear for lhs, rhs in equations):
+        return None
+    lin = sp.linear_eq_to_matrix([lhs - rhs for lhs, rhs in equations], list(unknowns))
+    sols = sp.linsolve(lin, list(unknowns))
+    if not isinstance(sols, sp.FiniteSet) or len(sols) != 1:
+        return None
+    point = dict(zip(unknowns, next(iter(sols)), strict=True))
+    if any(v.free_symbols for v in point.values()):
+        return None
+    residual = to_complex(sp.simplify(relation.subs(point)))
+    return None if residual is None else abs(residual) < 1e-9
+
+
+def verify_value_steps(problem: Problem, answer: str) -> StepReport:
+    chains = extract_chains(answer)
+    step_texts = split_steps(normalize_text(answer))
+    checks: list[Check] = []
+    verified: set[int] = set()
+    failed: set[int] = set()
+    n_checked = 0
+    unknowns: tuple[sp.Symbol, ...] = ()
+    if problem.equations:
+        unknowns = tuple(sorted(set().union(*((lhs - rhs).free_symbols for lhs, rhs in problem.equations)), key=lambda s: s.name))
+    target_var = next(iter(problem.target.free_symbols)) if problem.target is not None and len(problem.target.free_symbols) == 1 else None
+    if not unknowns and (problem.equations or target_var is None):
+        return StepReport(checks, verified, failed, len(chains), 0)
+    names = tuple(unknowns) or (target_var,)
+    side_problem = Problem("system", variables=names)
+    eq_text = ", ".join(f"{pretty(lhs)} = {pretty(rhs)}" for lhs, rhs in problem.equations)
+
+    for chain in chains:
+        step_text = step_texts[chain.step] if chain.step < len(step_texts) else ""
+        if (_STATED_FALSE.search(step_text) or _SUBSTITUTION.search(step_text) or _HYPOTHETICAL.search(step_text)
+                or _INDEXED.search(chain.text)):
+            continue
+        texts = []
+        for t in chain.sides:
+            cut = _INEQUALITY.search(t)
+            texts.append(t[: cut.start()] if cut else t)
+            if cut:
+                break  # "(x - 3)^2 + 2 >= 2": the chain of equalities ends here
+        exprs = [_parse_side(t, side_problem, allow_bare=True) for t in texts]
+        if any(e is not None and not e.free_symbols <= set(names) for e in exprs):
+            continue  # "c = -72": a coefficient of the quadratic formula, not the unknown
+        if unknowns:
+            with_var = [i for i, e in enumerate(exprs) if e is not None and e.free_symbols]
+            if not with_var or exprs[-1] is None:
+                continue
+            first, last = with_var[0], len(exprs) - 1
+            if first == last:  # "9 = 2x - 1"
+                first = 0
+                if first == last or exprs[0] is None:
+                    continue
+            relation = exprs[first] - exprs[last]
+            ok = _holds_at_a_root(relation, unknowns, problem.equations)
+            if ok is None:
+                continue
+            n_checked += 1
+            if ok:
+                verified.add(chain.step)
+            else:
+                failed.add(chain.step)
+                checks.append(Check("step", FAIL, f"{texts[first].strip()} = {texts[last].strip()} does not hold for any solution of {eq_text}.",
+                                    step=chain.step, expected=None, observed=chain.text))
+            continue
+        # The expression being optimised, rewritten: every rewrite must equal it.
+        start = next((i for i, e in enumerate(exprs) if e is not None and exprs_equivalent(e, problem.target, real_only=True)), None)
+        if start is None:
+            continue
+        for i in range(start, len(exprs) - 1):
+            a, b = exprs[i], exprs[i + 1]
+            if a is None or b is None or not a.free_symbols or not b.free_symbols:
+                break
+            n_checked += 1
+            if exprs_equivalent(a, b, real_only=True) is False:
+                failed.add(chain.step)
+                checks.append(Check("step", FAIL, f"Invalid rewrite: {texts[i].strip()} is not equal to {texts[i + 1].strip()}.",
+                                    step=chain.step, expected=texts[i].strip(), observed=texts[i + 1].strip()))
+                break
+            verified.add(chain.step)
+    return StepReport(checks, verified - failed, failed, len(chains), n_checked)
+
+
 # Relations written down in order to be rejected, and steps that substitute into rather than transform.
 _STATED_FALSE = re.compile(
     r"\((?:false|incorrect|not\s+true|invalid)\)|\b(?:false|contradiction|impossible|extraneous|not\s+(?:a\s+)?(?:valid|true)|"
@@ -298,6 +427,8 @@ _SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*
 def verify_steps(problem: Problem, answer: str) -> StepReport:
     if problem.kind == "unknown":
         return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "value":
+        return _merge(verify_arithmetic(answer, problem.raw), verify_value_steps(problem, answer))
     if problem.kind == "inequality":
         from backend.app.verifiers.inequality import verify_inequality_steps
 
@@ -412,6 +543,13 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
 
             current = solve_equation(first.expr, last.expr, var)
             if current.kind == "unknown":
+                continue
+            if current.kind == "all" and has_var[-1]:
+                # "x^2 - 5x + 6 = (x - 2)(x - 3)": a true identity rewrites an expression; it does not
+                # transform the equation, so the solution set being tracked is unchanged. (A wrong
+                # rewrite is not an identity and is judged as an equation below.)
+                n_checked += 1
+                verified.add(chain.step)
                 continue
             prev_set, _prev_step, prev_text = equations[-1]
             n_checked += 1

@@ -5,7 +5,7 @@ code execution vector (e.g. ``().__class__.__bases__[0].__subclasses__()``). Thi
 puts three independent barriers in front of it:
 
 1. **Character whitelist**: only digits, ASCII letters, whitespace, ``+-*/^().,`` survive, and a
-   comma only as an argument separator of ``binomial``/``gcd``/``lcm`` (never a tuple). No
+   comma only as an argument separator of ``binomial``/``gcd``/``lcm``/``log`` (never a tuple). No
    underscores, quotes, brackets, colons, or attribute access are possible.
 2. **Identifier whitelist**: every letter run is split into known function/constant names
    and single-letter variables. No other name can reach ``eval``.
@@ -133,7 +133,7 @@ FUNCTIONS: dict[str, sp.Basic] = {
     "ceiling": sp.ceiling,
     "ceil": sp.ceiling,
 }
-_MULTI_ARG = ("binomial", "gcd", "lcm")
+_MULTI_ARG = ("binomial", "gcd", "lcm", "log")
 CONSTANTS: dict[str, sp.Basic] = {"pi": sp.pi, "oo": sp.oo}
 
 _KNOWN_NAMES = sorted([*FUNCTIONS, *CONSTANTS], key=len, reverse=True)

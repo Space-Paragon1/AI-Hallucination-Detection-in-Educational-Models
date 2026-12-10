@@ -1,7 +1,7 @@
 {
  "split": "pb_test",
- "model_version": "1.2.0+f4b3c50cd8b0",
- "verifier_code_version": "f4b3c50cd8b0",
+ "model_version": "1.3.0+6f465e9e943c",
+ "verifier_code_version": "6f465e9e943c",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7
@@ -10,53 +10,53 @@
   "n": 2439,
   "n_problems": 2020,
   "error_rate": 0.6551865518655187,
-  "coverage": 0.08077080770807708,
+  "coverage": 0.0938909389093891,
   "verdicts": {
    "correct": {
-    "error": 0,
-    "correct": 32
+    "error": 1,
+    "correct": 56
    },
    "incorrect": {
-    "error": 16,
-    "correct": 1
+    "error": 26,
+    "correct": 2
    },
    "flawed_reasoning": {
-    "error": 129,
-    "correct": 19
+    "error": 124,
+    "correct": 20
    },
    "unverified": {
-    "error": 1453,
-    "correct": 789
+    "error": 1447,
+    "correct": 763
    }
   },
-  "precision_error_verdict": 0.8787878787878788,
-  "precision_correct_verdict": 1.0,
-  "recall_error_verdict": 0.09073842302878599,
-  "blocked_error": 0.09073842302878599,
-  "blocked_correct": 0.023781212841854936,
-  "flagged_correct": 0.9619500594530321,
-  "auroc": 0.5638815016987644,
-  "processbench_f1": 0.07115131938920825,
-  "processbench_acc_error": 0.036921151439299124,
-  "processbench_acc_correct": 0.976218787158145,
-  "step_exact_when_flagged": 0.4068965517241379,
-  "step_not_after_gold_when_flagged": 0.4827586206896552,
+  "precision_error_verdict": 0.872093023255814,
+  "precision_correct_verdict": 0.9824561403508771,
+  "recall_error_verdict": 0.09386733416770963,
+  "blocked_error": 0.09386733416770963,
+  "blocked_correct": 0.026159334126040427,
+  "flagged_correct": 0.9334126040428062,
+  "auroc": 0.5731134637678788,
+  "processbench_f1": 0.07462392644888986,
+  "processbench_acc_error": 0.03879849812265332,
+  "processbench_acc_correct": 0.9738406658739596,
+  "step_exact_when_flagged": 0.41333333333333333,
+  "step_not_after_gold_when_flagged": 0.48,
   "ci95": {
    "auroc": [
-    0.5435065695553735,
-    0.5845557549459464
+    0.5520969830384616,
+    0.5931777569842921
    ],
    "blocked_error": [
-    0.07720351987184103,
-    0.10653497860503312
+    0.07908069477791117,
+    0.10995239747557423
    ],
    "blocked_correct": [
-    0.01338199513381995,
-    0.0353249335587947
+    0.015054906012888586,
+    0.04049328775496344
    ],
    "flagged_correct": [
-    0.9482139152446496,
-    0.9740744012563801
+    0.9159951620245108,
+    0.9493390913649855
    ]
   }
  },
@@ -90,7 +90,7 @@
    "blocked_error": 0.027210884353741496,
    "blocked_correct": 0.0,
    "flagged_correct": 1.0,
-   "auroc": 0.5270550968478994,
+   "auroc": 0.5420106974087345,
    "processbench_f1": 0.05298013245033112,
    "processbench_acc_error": 0.027210884353741496,
    "processbench_acc_correct": 1.0,
@@ -98,8 +98,8 @@
    "step_not_after_gold_when_flagged": 1.0,
    "ci95": {
     "auroc": [
-     0.46739900494424796,
-     0.5839162908901719
+     0.48526580846855344,
+     0.5987588516752718
     ],
     "blocked_error": [
      0.006450578990901572,
@@ -119,53 +119,53 @@
    "n": 705,
    "n_problems": 671,
    "error_rate": 0.5872340425531914,
-   "coverage": 0.12482269503546099,
+   "coverage": 0.14468085106382977,
    "verdicts": {
     "correct": {
-     "error": 0,
-     "correct": 27
+     "error": 1,
+     "correct": 42
     },
     "incorrect": {
-     "error": 11,
+     "error": 17,
      "correct": 0
     },
     "flawed_reasoning": {
-     "error": 45,
-     "correct": 5
+     "error": 39,
+     "correct": 3
     },
     "unverified": {
-     "error": 358,
-     "correct": 259
+     "error": 357,
+     "correct": 246
     }
    },
-   "precision_error_verdict": 0.9180327868852459,
-   "precision_correct_verdict": 1.0,
+   "precision_error_verdict": 0.9491525423728814,
+   "precision_correct_verdict": 0.9767441860465116,
    "recall_error_verdict": 0.13526570048309178,
    "blocked_error": 0.13526570048309178,
-   "blocked_correct": 0.01718213058419244,
-   "flagged_correct": 0.9072164948453608,
-   "auroc": 0.6229269385925594,
-   "processbench_f1": 0.12231805545655428,
-   "processbench_acc_error": 0.06521739130434782,
-   "processbench_acc_correct": 0.9828178694158075,
-   "step_exact_when_flagged": 0.48214285714285715,
-   "step_not_after_gold_when_flagged": 0.5357142857142857,
+   "blocked_correct": 0.010309278350515464,
+   "flagged_correct": 0.8556701030927835,
+   "auroc": 0.6436575526669654,
+   "processbench_f1": 0.126613283089967,
+   "processbench_acc_error": 0.06763285024154589,
+   "processbench_acc_correct": 0.9896907216494846,
+   "step_exact_when_flagged": 0.5,
+   "step_not_after_gold_when_flagged": 0.5178571428571429,
    "ci95": {
     "auroc": [
-     0.5892160226384345,
-     0.6585644714394976
+     0.6081846123598809,
+     0.678467580394521
     ],
     "blocked_error": [
-     0.1036890487609912,
-     0.16829328664573776
+     0.10386070853462158,
+     0.1688142819647315
     ],
     "blocked_correct": [
-     0.003472222222222222,
-     0.03278838099796578
+     0.0,
+     0.023339225589225587
     ],
     "flagged_correct": [
-     0.8729051383399209,
-     0.9365853283089502
+     0.8149238309296373,
+     0.8943672907007261
     ]
    }
   },
@@ -173,53 +173,53 @@
    "n": 736,
    "n_problems": 408,
    "error_rate": 0.6535326086956522,
-   "coverage": 0.07065217391304347,
+   "coverage": 0.08967391304347826,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 1
+     "correct": 6
     },
     "incorrect": {
-     "error": 4,
-     "correct": 1
+     "error": 6,
+     "correct": 2
     },
     "flawed_reasoning": {
-     "error": 36,
-     "correct": 10
+     "error": 38,
+     "correct": 14
     },
     "unverified": {
-     "error": 441,
-     "correct": 243
+     "error": 437,
+     "correct": 233
     }
    },
-   "precision_error_verdict": 0.7843137254901961,
+   "precision_error_verdict": 0.7333333333333333,
    "precision_correct_verdict": 1.0,
-   "recall_error_verdict": 0.08316008316008316,
-   "blocked_error": 0.08316008316008316,
-   "blocked_correct": 0.043137254901960784,
-   "flagged_correct": 0.996078431372549,
-   "auroc": 0.5250214014919897,
-   "processbench_f1": 0.04862818042915034,
-   "processbench_acc_error": 0.02494802494802495,
-   "processbench_acc_correct": 0.9568627450980393,
-   "step_exact_when_flagged": 0.3,
-   "step_not_after_gold_when_flagged": 0.4,
+   "recall_error_verdict": 0.09147609147609148,
+   "blocked_error": 0.09147609147609148,
+   "blocked_correct": 0.06274509803921569,
+   "flagged_correct": 0.9764705882352941,
+   "auroc": 0.5212384330031389,
+   "processbench_f1": 0.05253901956473951,
+   "processbench_acc_error": 0.02702702702702703,
+   "processbench_acc_correct": 0.9372549019607843,
+   "step_exact_when_flagged": 0.29545454545454547,
+   "step_not_after_gold_when_flagged": 0.4090909090909091,
    "ci95": {
     "auroc": [
-     0.48961182553014243,
-     0.5624126540249247
+     0.48416295153952804,
+     0.5579264693511344
     ],
     "blocked_error": [
-     0.0567933207765865,
-     0.11223133767535069
+     0.0648416596333076,
+     0.12266207925717129
     ],
     "blocked_correct": [
-     0.016943833770654563,
-     0.0748902803214044
+     0.029163641078838176,
+     0.1000096525096525
     ],
     "flagged_correct": [
-     0.9876517596434609,
-     1.0
+     0.9514925373134329,
+     0.996
     ]
    }
   },
@@ -227,63 +227,64 @@
    "n": 720,
    "n_problems": 680,
    "error_rate": 0.7722222222222223,
-   "coverage": 0.07361111111111111,
+   "coverage": 0.07916666666666666,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 4
+     "correct": 8
     },
     "incorrect": {
-     "error": 1,
+     "error": 3,
      "correct": 0
     },
     "flawed_reasoning": {
-     "error": 44,
-     "correct": 4
+     "error": 43,
+     "correct": 3
     },
     "unverified": {
-     "error": 511,
-     "correct": 156
+     "error": 510,
+     "correct": 153
     }
    },
-   "precision_error_verdict": 0.9183673469387755,
+   "precision_error_verdict": 0.9387755102040817,
    "precision_correct_verdict": 1.0,
-   "recall_error_verdict": 0.08093525179856115,
-   "blocked_error": 0.08093525179856115,
-   "blocked_correct": 0.024390243902439025,
-   "flagged_correct": 0.975609756097561,
-   "auroc": 0.5113835760659765,
-   "processbench_f1": 0.055904961565338925,
-   "processbench_acc_error": 0.02877697841726619,
-   "processbench_acc_correct": 0.975609756097561,
-   "step_exact_when_flagged": 0.35555555555555557,
-   "step_not_after_gold_when_flagged": 0.4444444444444444,
+   "recall_error_verdict": 0.08273381294964029,
+   "blocked_error": 0.08273381294964029,
+   "blocked_correct": 0.018292682926829267,
+   "flagged_correct": 0.9512195121951219,
+   "auroc": 0.5234196788910335,
+   "processbench_f1": 0.059304038828219795,
+   "processbench_acc_error": 0.030575539568345324,
+   "processbench_acc_correct": 0.9817073170731707,
+   "step_exact_when_flagged": 0.3695652173913043,
+   "step_not_after_gold_when_flagged": 0.45652173913043476,
    "ci95": {
     "auroc": [
-     0.4733904152015953,
-     0.5468182527584204
+     0.48416694190996035,
+     0.5591311174735256
     ],
     "blocked_error": [
-     0.059674502712477394,
-     0.10413592242586855
+     0.060604670558799,
+     0.10650182398828607
     ],
     "blocked_correct": [
-     0.005847953216374269,
-     0.05072555727212536
+     0.0,
+     0.04268728222996516
     ],
     "flagged_correct": [
-     0.9485668202764977,
-     0.9943181818181818
+     0.9152486983493963,
+     0.9802663828689371
     ]
    }
   }
  },
  "problem_kinds": {
-  "unknown": 2377,
-  "evaluate": 26,
-  "equation": 22,
+  "unknown": 2335,
+  "equation": 32,
+  "evaluate": 29,
+  "value": 28,
   "simplify": 7,
-  "inequality": 4,
+  "inequality": 5,
   "system": 3
  }
 }

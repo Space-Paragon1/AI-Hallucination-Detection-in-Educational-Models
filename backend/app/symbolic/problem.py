@@ -10,7 +10,10 @@ Supported problem kinds
 ``limit``              lim_{x->a}, "limit of ... as x approaches a", one-sided, at ±∞
 ``evaluate``           numeric expressions ("Evaluate 3(4-7)+2")
 ``simplify``           algebraic expressions to simplify / expand / factor
-``unknown``            anything else (word problems, proofs, inequalities, ...)
+``inequality``         one inequality in one variable (see ``verifiers/inequality.py``)
+``value``              one number computed from the question: number theory, goals on equations
+                       and systems, function evaluation, extreme values (see ``value.py``)
+``unknown``            anything else (word problems, proofs, ...)
 """
 
 from __future__ import annotations
@@ -55,6 +58,8 @@ class Problem:
     letters: frozenset[str] = field(default_factory=frozenset)
     # Inequalities: (lhs, op, rhs) with op in INEQUALITY_OPS; a compound "a < x + 1 <= b" has two.
     relations: tuple[tuple[sp.Expr, str, sp.Expr], ...] = ()
+    # Value problems: the expression whose value (or largest / smallest value) is asked for.
+    target: sp.Expr | None = None
 
     @property
     def domain(self) -> str:
@@ -77,6 +82,8 @@ class Problem:
             for _, op, rhs in self.relations:
                 parts += [op, sp.sstr(rhs)]
             return f"Solve {' '.join(parts)} for {self.variable}"
+        if self.kind == "value":
+            return f"Find the {self.goal}"
         if self.expr is not None:
             return f"{self.kind.replace('_', ' ').capitalize()} of {sp.sstr(self.expr)}"
         return self.kind
@@ -406,11 +413,24 @@ def parse_problem(question: str) -> Problem:
     q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
     if not q:
         return Problem("unknown", raw=question, note="empty question")
+    problem = Problem("unknown", raw=q, note="unsupported problem type")
     for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_equations, _parse_evaluate):
-        problem = parser(q)
-        if problem is not None:
-            return _scope_gate(problem, q)
-    return Problem("unknown", raw=q, note="unsupported problem type")
+        parsed = parser(q)
+        if parsed is not None:
+            problem = _scope_gate(parsed, q)
+            break
+    if problem.kind != "unknown":
+        return problem
+    # Only questions no other kind claims are tried as "value" problems, so they never change an
+    # existing verdict. Imported here: value.py builds on this module.
+    from backend.app.symbolic.value import parse_value
+
+    value = parse_value(q)
+    if value is None:
+        return problem
+    if value.kind == "unknown" and problem.note != "unsupported problem type":
+        return problem  # keep the more specific reason
+    return value
 
 
 # ---------------------------------------------------------------------------

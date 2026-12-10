@@ -155,7 +155,102 @@ _FACTORIAL_OPERAND = r"(?<![A-Za-z0-9_.!\\])(\d+|\([^()]{1,60}\)|[A-Za-z])!(?![=
 _FACTORIAL_IN_MATH = re.compile(_FACTORIAL_OPERAND)
 _FACTORIAL = re.compile(_FACTORIAL_OPERAND + r"(?=\s*(?:[-+*/^=)}<>,≈]|\\cdot|\\times))")
 _MATH_SEGMENT = re.compile(r"\$\$.+?\$\$|\$.+?\$|\\\(.+?\\\)|\\\[.+?\\\]", re.S)
-_MULTI_ARG_CALL = re.compile(r"\b(gcd|lcm|binomial)\s*\(([^()]*)\)")
+_MULTI_ARG_CALL = re.compile(r"\b(gcd|lcm|binomial|log)\s*\(([^()]*)\)")
+
+
+_SHORTHAND = re.compile(r"\\(dfrac|tfrac|frac|dbinom|tbinom|binom|sqrt)(?![A-Za-z])")
+
+
+def _matching_brace(text: str, start: int) -> int:
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _brace_shorthand(text: str) -> str:
+    """LaTeX arguments may be single tokens: ``\\frac12`` is ``\\frac{1}{2}``, ``\\dfrac4{\\sqrt{24}}`` is
+    ``\\dfrac{4}{\\sqrt{24}}``, ``\\sqrt2x`` is ``\\sqrt{2}x``. Brace every argument so later passes see one form."""
+    out: list[str] = []
+    pos = 0
+    while True:
+        m = _SHORTHAND.search(text, pos)
+        if not m:
+            out.append(text[pos:])
+            return "".join(out)
+        out.append(text[pos : m.end()])
+        i = m.end()
+        n_args = 1 if m.group(1) == "sqrt" else 2
+        args: list[str] = []
+        for _ in range(n_args):
+            j = i
+            while j < len(text) and text[j] == " ":
+                j += 1
+            if j >= len(text):
+                break
+            if text[j] == "{":
+                k = _matching_brace(text, j)
+                if k == -1:
+                    break
+                args.append("{" + _brace_shorthand(text[j + 1 : k]) + "}")
+                i = k + 1
+            elif text[j] == "\\" and (cmd := re.match(r"\\[A-Za-z]+", text[j:])) and cmd.group(0) not in ("\\left", "\\right"):
+                args.append("{" + cmd.group(0) + "}")
+                i = j + len(cmd.group(0))
+            elif text[j].isalnum() and not (m.group(1) == "sqrt" and text[j] == "["):
+                args.append("{" + text[j] + "}")
+                i = j + 1
+            else:
+                break
+        if len(args) == n_args:
+            out.append("".join(args))
+            pos = i
+        else:
+            pos = m.end()  # \sqrt[3]{x}, or malformed: leave it to the braced passes
+
+
+# log_2 8, log_{3} 81, log_2(x + 1): a logarithm with a base becomes log(argument, base). In LaTeX a
+# subscript is one token, so "log_21" (nothing after it) is base 2 of 1; "log_10 100" (a space or a
+# bracket after the digits) is base 10.
+_LOG_BASE = re.compile(r"\blog\s*_\s*(?:\{([^{}]+)\}|\(([^()]+)\)|(\d+(?=\s+[\w(]|\())|(\d|[A-Za-z]))\s*")
+
+
+def _log_bases(text: str) -> str:
+    for _ in range(10):
+        m = _LOG_BASE.search(text)
+        if not m:
+            return text
+        base = next(g for g in m.groups() if g is not None)
+        rest = text[m.end() :]
+        # The argument may carry a power: log_2 2^5 is log_2(2^5), the usual reading.
+        arg_match = re.match(
+            r"\{([^{}]+)\}|\(|sqrt\(|((?:\d+(?:\.\d+)?|[A-Za-z](?![A-Za-z(]))(?:\s*\^\s*(?:\(([^()]*)\)|\d+|[A-Za-z]))?)", rest
+        )
+        if not arg_match:
+            return text
+        if arg_match.group(0) in ("(", "sqrt("):
+            depth, end = 0, -1
+            for k, ch in enumerate(rest):
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        end = k
+                        break
+            if end == -1:
+                return text
+            arg, consumed = rest[: end + 1], end + 1
+        else:
+            arg = arg_match.group(1) or arg_match.group(2)
+            consumed = arg_match.end()
+        text = text[: m.start()] + f"log({arg},{base})" + rest[consumed:]
+    return text
 
 
 def _tight_arguments(m: re.Match) -> str:
@@ -169,6 +264,7 @@ def _latex_to_plain(text: str) -> str:
         lambda m: f"d{'^' + m.group(1) if m.group(1) else ''}{m.group(2)}/d{m.group(3)}{'^' + m.group(1) if m.group(1) else ''} ",
         text,
     )
+    text = _brace_shorthand(text)
     text = _replace_braced_command(text, "boxed", 1, lambda a: a)
     text = _replace_braced_command(text, "fbox", 1, lambda a: a)
     text = _replace_braced_command(text, "text", 1, lambda a: " " + a + " ")
@@ -192,6 +288,7 @@ def _latex_to_plain(text: str) -> str:
     # Powers / subscripts with braces: ^{...} -> ^(...), keep _{...} for lim/int bounds.
     text = re.sub(r"\^\s*\{([^{}]*)\}", r"^(\1)", text)
     text = text.replace("\\{", "(").replace("\\}", ")")
+    text = _log_bases(text)
     # Any remaining unknown command: drop the backslash so prose survives.
     text = re.sub(r"\\([A-Za-z]+)", r"\1", text)
     return text
@@ -208,6 +305,9 @@ def _strip_markdown(text: str) -> str:
 
 
 def _strip_math_delimiters(text: str) -> str:
+    # Back-to-back display blocks are separate lines: "\\[a = 2\\] \\[x^3 + ...\\]" must not become "a = 2 x^3 + ...".
+    text = re.sub(r"\\\]\s*\\\[", "\n", text)
+    text = re.sub(r"\$\$\s*\$\$", "\n", text)
     text = text.replace("$$", " ").replace("$", " ")
     text = re.sub(r"\\\(|\\\)|\\\[|\\\]", " ", text)
     return text

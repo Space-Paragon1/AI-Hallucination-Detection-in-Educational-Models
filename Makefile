@@ -72,6 +72,10 @@ eval-ineq: ## Regenerate the inequality set and evaluate on its dev split
 	$(PY) -m experiments.benchmark.inequalities
 	$(PY) -m experiments.external.eval_processbench --split ineq_dev
 
+eval-values: ## Regenerate the value-problem set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.values
+	$(PY) -m experiments.external.eval_processbench --split value_dev
+
 # ---- containers ----
 up: ## docker compose: UI on :8080, API on :8000
 	docker compose up --build -d

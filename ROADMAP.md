@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–8 are done (latest release v1.2.0). Phases 9–11 are next and free; 12–14 need
+**Status:** Phases 0–9 are done (latest release v1.3.0). Phases 10–11 are next and free; 12–14 need
 money or people; 15–17 are later. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
@@ -16,8 +16,8 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
 | 5 | Frontend | done |
 | 6 | Shipping (CI, Docker, docs) | done (phases 0–6 released together as v1.0.0) |
 | 7 | Real LLM solutions (ProcessBench) | done (release v1.1.0) |
-| 8 | Inequalities | done (release v1.2.0, plus two fixes not yet released) |
-| 9 | Coverage of real problems: counting, number theory, solution goals | next (free) |
+| 8 | Inequalities | done (release v1.2.0; two follow-up fixes in v1.3.0) |
+| 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
 | 10 | Risk score recalibrated on real solutions | next (free) |
 | 11 | More problem types: trig equations, systems of inequalities, integer conditions | next (free) |
 | 12 | Teacher-labelled real tutor answers | needs people |
@@ -149,7 +149,7 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
       (v1.1.0: 88.2%, 2.3%, 7.8%). No ProcessBench dev problem is a plain inequality, so the new verifier
       does not change these numbers
 
-### Phase 8 follow-up fixes (not yet released; dev only, test is scored again at the next release)
+### Phase 8 follow-up fixes (released in v1.3.0)
 
 - [x] gcd and lcm are the number-theory functions of any number of integers. SymPy's `lcm(4, 6, 8)` read
       the third number as a polynomial generator and returned 12 (it is 24). Arguments are evaluated when
@@ -160,17 +160,45 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
 - [x] Inequality claims: "critical points 2 and 3, so x < 2 or x > 3" is read from the conclusion (the
       setup words had hidden the whole sentence), and "x = 0 is not a solution" is not a claim
 
-## Phase 9: Coverage of real problems (next, free)
+## Phase 9: Coverage of real problems (done, released as v1.3.0)
 
-- [ ] Counting (permutations, combinations) behind the scope gate
-- [ ] Number theory (remainders, gcd, divisibility)
-- [ ] "Sum / product / largest of the solutions" goals
-- Goal: raise the share of real LLM solutions the guard can decide (8% on ProcessBench) without new false alarms
+A new problem kind, `value`: one exact number derived from the question. It is tried only when no other
+kind applies, so no existing verdict changes, and it has its own scope gate.
+
+- [x] Number theory: gcd and lcm, remainders (integers, base-b numbers, polynomials by a linear divisor),
+      units / tens / last-k digits, largest and smallest prime factor, sum of distinct prime factors, number
+      and sum of divisors. An exact integer evaluator (recursive descent, no `eval`) with size limits
+- [x] Goals over solutions: sum, product, positive difference, largest, smallest, positive, number of
+      solutions; abstains when repeated or complex roots make the goal ambiguous. Expressions given
+      equations or a 2×2 system ("if 3x + 7 = 22, what is 2x − 1?", "the product of x and y")
+- [x] Function values and compositions (`f(g(3))`, `sqrt(f(f(1)))`), and minimum / maximum values (checked
+      to be attained, optionally on an interval)
+- [x] Counting in the plain textbook forms only: arrangements of a word's letters, n people in a row or
+      around a table with rotations equivalent, a committee of k from n, k distinct offices. Real counting
+      questions nearly always add a condition (adjacent seats, reflections, "at least one teacher"); those
+      stay unverified, and need the formalization of Phase 13
+- [x] Step checks for value problems: every relation among the unknowns must hold at a solution of the
+      question's equations (exact, by polynomial gcd), and every rewrite of an optimised expression must
+      equal it. Hypothetical, substituted and rejected lines and indexed unknowns (`x_1 + x_2`) are skipped
+- [x] Also: LaTeX shorthand (`\frac12`, `\dfrac4{\sqrt{24}}`, `\log_2 8`, `\log_2 2^5`); back-to-back display
+      blocks are separate lines; a true identity (`x² − 5x + 6 = (x − 2)(x − 3)`) is no longer judged as an
+      equation step; "round table" no longer switches off the arithmetic check
+- [x] Evaluation set (`data/values/`, seed 2028): eight families with misconception errors, 1,278 dev and
+      1,920 test answers. Test, scored once: every answer decided, no correct answer blocked, 98.4% of wrong
+      answers blocked (a specification test, as for inequalities)
+- [x] ProcessBench dev: coverage 8.8% → 11.0%, still no false alarm. Held-out test, v1.2.0 → v1.3.0:
+      coverage 8.1% → 9.4%, wrong solutions blocked 9.1% → 9.4%, error verdicts right 87.9% → 87.2%, correct
+      solutions blocked 2.4% → 2.6% (within the confidence interval), and **one wrong solution labelled
+      `correct`** (0 before). Dev shows how this happens: a step that drops a root (`y = √36 = 6`) before a
+      right final number. The step check only asks that a relation hold at *some* solution, so it passes
 
 ## Phase 10: Risk score recalibrated on real solutions (next, free)
 
 - [ ] Train or recalibrate the risk model on ProcessBench dev, so the score ranks answers the verifiers
-      cannot decide (AUROC is 0.56 on real solutions today)
+      cannot decide (AUROC is 0.57 on real solutions today)
+- [ ] A verified final answer whose steps were barely checked should not be allowed outright: on real
+      solutions a right final number can follow a wrong step (Phase 9's one wrong `correct`). Calibrate
+      on dev how much the share of checked steps should lower confidence in a `correct` verdict
 
 ## Phase 11: More problem types (next, free)
 
