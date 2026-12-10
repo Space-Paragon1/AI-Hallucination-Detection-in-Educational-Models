@@ -14,10 +14,10 @@ import re
 from dataclasses import dataclass, field
 
 from backend.app.symbolic.normalize import extract_boxed, normalize_text
-from backend.app.symbolic.parser import CONSTANTS, FUNCTIONS
+from backend.app.symbolic.parser import CONSTANTS, FUNCTIONS, GREEK
 
 _CALC_TOKENS = {"lim", "dx", "dy", "dt", "du", "d"}
-_MATH_NAMES = {n.lower() for n in [*FUNCTIONS, *CONSTANTS, *_CALC_TOKENS]}
+_MATH_NAMES = {n.lower() for n in [*FUNCTIONS, *CONSTANTS, *GREEK, *_CALC_TOKENS]}
 
 # Short English words that would otherwise look like products of single-letter variables.
 _STOPWORDS = {

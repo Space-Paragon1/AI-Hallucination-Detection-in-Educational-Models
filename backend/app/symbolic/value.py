@@ -13,6 +13,8 @@ number *derived* from it:
 - extreme values: "the maximum value of 4(x + 7)(2 - x) over all real numbers x"
 - counting, in the plain textbook forms: arrangements of the letters of a word, n people in a row or
   around a table (rotations equivalent), a committee of k from n, k distinct offices from n people
+- integer conditions on an inequality or a system of them: "the smallest integer x such that
+  3x - 5 > 10", "how many integers satisfy |x - 2| < 4", "the sum of all integers satisfying ..."
 
 Each value is computed exactly and the tutor's final number is compared with it. The scope rule of
 ``problem.py`` applies: a question is claimed only when every prose word belongs to the pattern that was
@@ -28,10 +30,10 @@ import re
 
 import sympy as sp
 
-from backend.app.symbolic.equivalence import pretty, solve_equation, to_complex
+from backend.app.symbolic.equivalence import pretty, solve_equation, tidy_math, to_complex
 from backend.app.symbolic.extract import extract_math_spans
 from backend.app.symbolic.parser import MathParseError, parse_math, parse_relation, prepare
-from backend.app.symbolic.problem import Problem
+from backend.app.symbolic.problem import _INEQUALITY_SPLIT, Problem, inequality_relations
 
 MAX_FACTOR = 10**18  # largest integer that is factored (divisors, prime factors)
 MAX_EXACT_BITS = 4000  # exact integer arithmetic beyond ~1200 digits is refused
@@ -866,6 +868,153 @@ def _interval(rel: str, var: sp.Symbol) -> sp.Set:
 
 
 # ---------------------------------------------------------------------------
+# Integer conditions
+# ---------------------------------------------------------------------------
+# "The smallest integer x such that 3x - 5 > 10": the inequality (or system) is solved over the reals and
+# the integers in its solution set are read off, as runs of consecutive integers.
+
+_SIGN = r"(?:(?P<sign>positive|negative|non-?negative|non-?positive)\s+)?"
+_SUCH = (r"(?:such\s+that|so\s+that|for\s+which|that\s+(?:satisfy|satisfies|makes?|solves?)|which\s+satisfy|"
+         r"which\s+satisfies|satisfying|with)")
+_INT_EXTREME = re.compile(
+    r"\b(?P<k>smallest|least|largest|greatest|biggest)\s+(?:possible\s+)?" + _SIGN + r"(?P<noun>integer|whole\s+number)"
+    r"(?:\s+(?:value|solution))?(?:\s+(?:of\s+)?(?P<v>[a-z]))?\s+(?:" + _SUCH + r"|of|to)\s+(?P<cond>.+?)" + _END,
+    re.I,
+)
+_INT_COUNT = re.compile(
+    r"\bhow\s+many\s+" + _SIGN + r"(?P<noun>integers|integer\s+values|integer\s+solutions|whole\s+numbers)"
+    r"(?:\s+(?:of\s+)?(?P<v>[a-z]))?\s+(?:" + _SUCH + r"|satisfy|satisfies|solve|are\s+(?:there\s+)?(?:" + _SUCH
+    + r"|in\s+the\s+solution\s+set\s+of|solutions?\s+(?:of|to))|are\s+in|lie\s+in)\s+(?P<cond>.+?)" + _END,
+    re.I,
+)
+_INT_COUNT_HAVE = re.compile(
+    r"\bhow\s+many\s+" + _SIGN + r"(?P<noun>integer\s+solutions|integers)\s+does\s+(?P<cond>.+?)\s+have" + _END, re.I
+)
+_INT_COUNT_NUMBER = re.compile(
+    r"\bnumber\s+of\s+" + _SIGN + r"(?P<noun>integers|integer\s+solutions|integer\s+values)(?:\s+(?:of\s+)?(?P<v>[a-z]))?"
+    r"\s+(?:" + _SUCH + r"|of|to)\s+(?P<cond>.+?)" + _END,
+    re.I,
+)
+_INT_SUM = re.compile(
+    r"\bsum\s+of\s+(?:all\s+)?(?:the\s+)?" + _SIGN + r"(?P<noun>integers|integer\s+values|integer\s+solutions)"
+    r"(?:\s+(?:of\s+)?(?P<v>[a-z]))?\s+(?:" + _SUCH + r"|of|to)\s+(?P<cond>.+?)" + _END,
+    re.I,
+)
+_CONDITION_WORDS = {"and", "both", "the", "inequality", "inequalities", "system", "of", "following"}
+_INTEGER_WORDS = {"how", "many", "there", "are", "is", "the", "find", "what", "all", "list", "number", "possible",
+                  "real", "for"}
+_SIGN_SETS = {
+    "positive": sp.Interval(1, sp.oo),
+    "negative": sp.Interval(-sp.oo, -1),
+    "nonnegative": sp.Interval(0, sp.oo),
+    "nonpositive": sp.Interval(-sp.oo, 0),
+}
+
+
+def integer_runs(s: sp.Set) -> list[tuple[sp.Expr, sp.Expr]] | None:
+    """The integers of a finite union of intervals and points, as runs ``(a, b)`` of consecutive integers
+    (``a``, ``b`` integers or infinite), left to right; None if the set is of another kind."""
+    if s is sp.S.EmptySet:
+        return []
+    runs: list[tuple[sp.Expr, sp.Expr]] = []
+    for part in s.args if isinstance(s, sp.Union) else (s,):
+        if isinstance(part, sp.Interval):
+            lo, hi = part.start, part.end
+            a = lo if lo.is_infinite else sp.ceiling(lo)
+            b = hi if hi.is_infinite else sp.floor(hi)
+            if not lo.is_infinite and part.left_open and a == lo:
+                a += 1
+            if not hi.is_infinite and part.right_open and b == hi:
+                b -= 1
+        elif isinstance(part, sp.FiniteSet):
+            for v in part.args:
+                if v.is_integer:
+                    runs.append((v, v))
+            continue
+        else:
+            return None
+        if not (a.is_number and b.is_number):
+            return None
+        if bool(a <= b):
+            runs.append((a, b))
+    try:
+        runs.sort(key=lambda r: float(r[0]))
+    except TypeError:
+        return None
+    merged: list[tuple[sp.Expr, sp.Expr]] = []
+    for a, b in runs:
+        if merged and not merged[-1][1].is_infinite and bool(a <= merged[-1][1] + 1):
+            merged[-1] = (merged[-1][0], b if b.is_infinite or bool(b > merged[-1][1]) else merged[-1][1])
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def _condition(cond: str) -> tuple[sp.Symbol, tuple, tuple[int, ...]]:
+    spans = [s for s in extract_math_spans(cond) if not re.fullmatch(r"\s*[A-Za-z]\s*", s)]
+    if not spans or not all(_INEQUALITY_SPLIT.search(s) for s in spans) or _EQ_SIGN.search(cond):
+        raise _Abstain("the condition is not an inequality")
+    if not _leftover_ok(cond, spans, _CONDITION_WORDS):
+        raise _Abstain("the condition has words the verifier does not model")
+    read = inequality_relations(cond, spans)
+    if isinstance(read, str):
+        raise _Abstain(read)
+    return read
+
+
+def _integer_condition(q: str) -> Problem | None:
+    patterns = (("extreme", _INT_EXTREME), ("count", _INT_COUNT), ("count", _INT_COUNT_HAVE),
+                ("count", _INT_COUNT_NUMBER), ("sum", _INT_SUM))
+    found = next(((name, m) for name, pattern in patterns if (m := pattern.search(q))), None)
+    if found is None:
+        return None
+    name, m = found
+    groups = {k: v for k, v in m.groupdict().items() if v}
+    noun = groups["noun"].lower()
+    var, relations, rel_groups = _condition(groups["cond"])
+    named = groups.get("v")
+    if named and sp.Symbol(named) != var:
+        raise _Abstain("the condition is about another variable")
+    if not _leftover_ok(q, [m.group(0)], _INTEGER_WORDS):
+        raise _Abstain("question has conditions the verifier does not model")
+    sign = re.sub(r"[^a-z]", "", (groups.get("sign") or "").lower())
+    if "whole" in noun:
+        sign = sign or "nonnegative"
+    try:
+        real: sp.Set = sp.S.Reals
+        for lhs, op, rhs in relations:
+            real = sp.Intersection(real, sp.solveset({"<": sp.Lt, "<=": sp.Le, ">": sp.Gt, ">=": sp.Ge}[op](lhs, rhs), var, sp.S.Reals))
+        allowed = sp.Intersection(real, _SIGN_SETS[sign]) if sign else real
+    except (NotImplementedError, ValueError, TypeError) as exc:
+        raise _Abstain("could not solve the condition") from exc
+    runs = integer_runs(allowed)
+    if runs is None:
+        raise _Abstain("could not solve the condition")
+    stated = tidy_math(_strip(groups["cond"]))
+    kind = f"{sign + ' ' if sign else ''}integers"
+    if name == "extreme":
+        k = m.group("k").lower()
+        smallest = k in ("smallest", "least")
+        if not runs:
+            raise _Abstain("no integer satisfies the condition")
+        value = runs[0][0] if smallest else runs[-1][1]
+        if value.is_infinite:
+            raise _Abstain(f"there is no {k} integer")
+        goal = f"{k} {kind[:-1]} {var} with {stated}"
+    else:
+        if runs and (runs[0][0].is_infinite or runs[-1][1].is_infinite):
+            raise _Abstain("infinitely many integers satisfy the condition")
+        if name == "count":
+            value = sp.Integer(sum(b - a + 1 for a, b in runs))
+            goal = f"number of {kind} {var} with {stated}"
+        else:
+            value = sp.Integer(sum((a + b) * (b - a + 1) / 2 for a, b in runs))
+            goal = f"sum of the {kind} {var} with {stated}"
+    problem = _value_problem(q, value, goal, variables=(var,))
+    return Problem("value", raw=q, expr=problem.expr, goal=goal, variable=var, variables=(var,), relations=relations, groups=rel_groups)
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -873,7 +1022,7 @@ def _interval(rel: str, var: sp.Symbol) -> sp.Set:
 def parse_value(q: str) -> Problem | None:
     """A ``value`` problem for the normalized question ``q``; ``None`` if no pattern applies, and an
     ``unknown`` problem (with the reason) if a pattern applies but the question cannot be decided."""
-    for parser in (_number_theory, _counting, _function_value, _equation_goal, _extreme_value):
+    for parser in (_number_theory, _counting, _integer_condition, _function_value, _equation_goal, _extreme_value):
         try:
             problem = parser(q)
         except _Abstain as exc:

@@ -1,3 +1,3 @@
 """Hallucination Guard: symbolic + statistical hallucination detection for AI math tutors."""
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"

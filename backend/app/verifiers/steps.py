@@ -173,7 +173,7 @@ _OPERATOR_WORDS = {
     "root", "than", "to", "mod", "modulo", "choose", "nabla", "star", "circ", "oplus", "otimes", "diamond", "ast",
     "bullet", "dagger", "op", "with", "from", "at",
 }
-_HAS_OPERATION = re.compile(r"(?<=[\w).])\s*[-+*/^]|[a-z]{2,}\s*\(")
+_HAS_OPERATION = re.compile(r"(?<=[\w).°])\s*[-+*/^]|[a-z]{2,}\s*\(")
 # What follows the relation continues it: "= 50%", "= 3!", "= 2 * 5 sin(t)", "= 1/2 + ... \\ + 1/42".
 _TRUNCATED_RIGHT = re.compile(r"^\s*(?:\\\\\s*)?(?:[%!^°'(\d+\-*/]|\.\d|[^\x00-\x7f]|(?:sin|cos|tan|log|ln|sqrt|exp|pi)\b|[A-Za-z]\b)")
 _NUMERIC_NAMES = re.compile(r"\b(?:sqrt|sin|cos|tan|log|ln|exp|pi|e|abs|factorial|binomial|gcd|lcm|floor|ceiling|ceil)\b")
@@ -210,6 +210,40 @@ def _numeric_value(text: str) -> sp.Expr | None:
     return None if expr.free_symbols else expr
 
 
+_TRIG_NAME = re.compile(r"(?<![A-Za-z])(?:sin|cos|tan|sec|csc|cot)(?![A-Za-z])")
+_TRIG_FUNCS = (sp.sin, sp.cos, sp.tan, sp.sec, sp.csc, sp.cot)
+
+
+def degree_readings(text: str, value: sp.Expr | None) -> list[sp.Expr]:
+    """Other readings of a numeric side that involves degrees. "150 - 30 = 120°" uses the degree sign as a
+    unit label, and "sin 30 = 1/2" means the sine of 30 degrees. A claim is an error only if it is false
+    under every reading, so a convention never produces an alarm."""
+    out: list[sp.Expr] = []
+    if "°" in text:
+        plain = _numeric_value(text.replace("°", ""))
+        if plain is not None:
+            out.append(plain)
+    if value is not None and _TRIG_NAME.search(text):
+        try:
+            deg = value.replace(
+                lambda e: isinstance(e, _TRIG_FUNCS) and e.args[0].is_number and not e.args[0].has(sp.pi),
+                lambda e: e.func(e.args[0] * sp.pi / 180),
+            )
+        except (TypeError, ValueError):
+            deg = value
+        if deg != value:
+            out.append(deg)
+    return out
+
+
+def _true_under_some_reading(a: sp.Expr, b: sp.Expr, a_text: str, b_text: str, check) -> bool:
+    if not ("°" in a_text + b_text or _TRIG_NAME.search(a_text + b_text)):
+        return False
+    return any(
+        check(x, y) for x in [a, *degree_readings(a_text, a)] for y in [b, *degree_readings(b_text, b)] if (x, y) != (a, b)
+    )
+
+
 # Whole-count language: "2250 / 360 = 6 full rotations", "250 / 40 = 6 batches at most". There an integer
 # equal to the floor or ceiling of the quotient is integer division, not an error.
 _WHOLE_COUNT = re.compile(
@@ -235,7 +269,12 @@ def _numeric_claim(a: sp.Expr, b: sp.Expr, b_text: str, approximate: bool, whole
     return False
 
 
-def _display_value(a: sp.Expr) -> str:
+def _display_value(a: sp.Expr, degrees: bool = False) -> str:
+    """The true value of a side; in degrees when the claim was written in degrees (-pi/6 -> -30°)."""
+    if degrees:
+        d = sp.nsimplify(sp.simplify(a * 180 / sp.pi))
+        if not d.has(sp.pi):
+            return f"{_display_value(d)}°"
     r = sp.nsimplify(a)
     if isinstance(r, sp.Rational) and r.q > 1000:
         return f"{float(a):.6g}"
@@ -273,9 +312,15 @@ def verify_arithmetic(answer: str, question: str) -> StepReport:
                 continue
             n_checked += 1
             approx = chain.approximate[i] if i < len(chain.approximate) else False
-            ok = _numeric_claim(a, b, chain.sides[i + 1], approx, whole_count=bool(_WHOLE_COUNT.search(step_text)))
+            whole = bool(_WHOLE_COUNT.search(step_text))
+            ok = _numeric_claim(a, b, chain.sides[i + 1], approx, whole_count=whole)
+            if ok is False and _true_under_some_reading(
+                a, b, chain.sides[i], chain.sides[i + 1],
+                lambda x, y, text=chain.sides[i + 1], approx=approx, whole=whole: _numeric_claim(x, y, text, approx, whole_count=whole),
+            ):
+                ok = True
             if ok is False:
-                expected = _display_value(a)
+                expected = _display_value(a, degrees="°" in chain.sides[i + 1])
                 failed.add(chain.step)
                 checks.append(
                     Check("arithmetic", FAIL, f"Arithmetic error: {chain.sides[i]} = {expected}, not {chain.sides[i + 1]}.", step=chain.step, expected=expected, observed=chain.sides[i + 1])
@@ -427,6 +472,17 @@ _SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*
 def verify_steps(problem: Problem, answer: str) -> StepReport:
     if problem.kind == "unknown":
         return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "trig" or (problem.kind == "value" and problem.relations):
+        from backend.app.symbolic.trig import TrigAbstain
+        from backend.app.verifiers.inequality import verify_inequality_steps
+        from backend.app.verifiers.trig import verify_trig_steps
+
+        try:
+            if problem.kind == "trig":
+                return verify_trig_steps(problem, answer)
+            return verify_inequality_steps(problem, answer, integer=True)  # an integer condition on an inequality
+        except (TrigAbstain, sp.PolynomialError, ValueError, TypeError, NotImplementedError, ZeroDivisionError, RecursionError):
+            return verify_arithmetic(answer, problem.raw)
     if problem.kind == "value":
         return _merge(verify_arithmetic(answer, problem.raw), verify_value_steps(problem, answer))
     if problem.kind == "inequality":
@@ -482,8 +538,11 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
         approx = chain.approximate[i] if i < len(chain.approximate) else False
         if not a.expr.free_symbols and not b.expr.free_symbols:
             ok = _numbers_equal(a.expr, b.expr, approx, b.text)
+            if ok is False and _true_under_some_reading(a.expr, b.expr, a.text, b.text, lambda x, y: _numbers_equal(x, y, approx, b.text)):
+                ok = True
             if ok is False:
-                fail("arithmetic", f"Arithmetic error: {a.text} = {pretty(sp.nsimplify(a.expr))}, not {b.text}.", chain.step, pretty(sp.nsimplify(a.expr)), b.text)
+                shown = _display_value(a.expr, degrees="°" in b.text)
+                fail("arithmetic", f"Arithmetic error: {a.text} = {shown}, not {b.text}.", chain.step, shown, b.text)
             elif ok:
                 verified.add(chain.step)
             return

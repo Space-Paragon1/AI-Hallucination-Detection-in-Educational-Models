@@ -10,7 +10,10 @@ Supported problem kinds
 ``limit``              lim_{x->a}, "limit of ... as x approaches a", one-sided, at ±∞
 ``evaluate``           numeric expressions ("Evaluate 3(4-7)+2")
 ``simplify``           algebraic expressions to simplify / expand / factor
-``inequality``         one inequality in one variable (see ``verifiers/inequality.py``)
+``inequality``         one inequality in one variable, or a system of them joined by "and" (see
+                       ``verifiers/inequality.py``)
+``trig``               a trigonometric equation, on an interval or in general, in radians or degrees
+                       (see ``trig.py``)
 ``value``              one number computed from the question: number theory, goals on equations
                        and systems, function evaluation, extreme values (see ``value.py``)
 ``unknown``            anything else (word problems, proofs, ...)
@@ -29,13 +32,14 @@ from backend.app.symbolic.normalize import normalize_text, strip_trailing_punctu
 from backend.app.symbolic.parser import (
     CONSTANTS,
     FUNCTIONS,
+    GREEK,
     MathParseError,
     parse_math,
     parse_relation,
 )
 
 CALCULUS_KINDS = {"derivative", "integral", "definite_integral", "limit"}
-ALGEBRA_KINDS = {"equation", "system", "simplify", "inequality"}
+ALGEBRA_KINDS = {"equation", "system", "simplify", "inequality", "trig"}
 INEQUALITY_OPS = ("<=", ">=", "<", ">")
 _INEQUALITY_SPLIT = re.compile(r"(<=|>=|<|>)")
 
@@ -58,8 +62,16 @@ class Problem:
     letters: frozenset[str] = field(default_factory=frozenset)
     # Inequalities: (lhs, op, rhs) with op in INEQUALITY_OPS; a compound "a < x + 1 <= b" has two.
     relations: tuple[tuple[sp.Expr, str, sp.Expr], ...] = ()
+    # A system of inequalities: how many of ``relations`` each inequality contributes, in order ((1, 2) for
+    # "x > 0 and -3 < 2x + 1 <= 7"). Empty for a single inequality.
+    groups: tuple[int, ...] = ()
     # Value problems: the expression whose value (or largest / smallest value) is asked for.
     target: sp.Expr | None = None
+    # Trigonometric equations: the angle unit ("rad" or "deg"), the interval the solutions are restricted
+    # to (None: every solution), and the equation and interval as written.
+    unit: str = ""
+    interval: sp.Interval | None = None
+    text: str = ""
 
     @property
     def domain(self) -> str:
@@ -78,12 +90,23 @@ class Problem:
         if self.kind == "system":
             return f"Solve a system of {len(self.equations)} equations"
         if self.kind == "inequality":
-            parts = [sp.sstr(self.relations[0][0])]
-            for _, op, rhs in self.relations:
-                parts += [op, sp.sstr(rhs)]
-            return f"Solve {' '.join(parts)} for {self.variable}"
+            texts, start = [], 0
+            for n in self.groups or (len(self.relations),):
+                group = self.relations[start : start + n]
+                parts = [sp.sstr(group[0][0])]
+                for _, op, rhs in group:
+                    parts += [op, sp.sstr(rhs)]
+                texts.append(" ".join(parts))
+                start += n
+            return f"Solve {'the system ' if self.groups else ''}{', '.join(texts)} for {self.variable}"
         if self.kind == "value":
             return f"Find the {self.goal}"
+        if self.kind == "trig":
+            from backend.app.symbolic.equivalence import tidy_math
+            from backend.app.symbolic.trig import interval_text
+
+            where = f" for {interval_text(self.interval, self.variable.name, self.unit)}" if self.interval is not None else " (every solution)"
+            return f"Solve {tidy_math(self.text)}{where}"
         if self.expr is not None:
             return f"{self.kind.replace('_', ' ').capitalize()} of {sp.sstr(self.expr)}"
         return self.kind
@@ -338,33 +361,82 @@ def _parse_evaluate(q: str) -> Problem | None:
     return Problem("evaluate", raw=q, expr=expr, goal="evaluate")
 
 
+# What may separate the inequalities of a system: "x > 1 and x < 5", "x > 1, x < 5", a cases block.
+_CONJUNCTION = re.compile(r"\s*(?:,|;|\\\\|&)?\s*(?:and\s+)?(?:&\s*)?", re.I)
+
+
+def inequality_relations(text: str, spans: list[str]) -> tuple[sp.Symbol, tuple, tuple[int, ...]] | str:
+    """The relations of one inequality or a system of them, written as ``spans`` of ``text``: (unknown,
+    relations, relations per inequality), or the reason they cannot be read."""
+    explicit = re.search(r"\b(?:for|solve\s+for)\s+(?P<v>[a-z])\b", text, re.I)
+    letters = {explicit.group("v")} if explicit else set()
+    relations: list[tuple[sp.Expr, str, sp.Expr]] = []
+    groups: list[int] = []
+    pos = 0
+    for k, span in enumerate(spans):
+        at = text.find(span, pos)
+        if k and (at < 0 or not _CONJUNCTION.fullmatch(text[pos:at])):
+            return "inequalities joined by something other than 'and'"
+        pos = at + len(span) if at >= 0 else pos
+        parts = _INEQUALITY_SPLIT.split(span)
+        sides, ops = [p.strip() for p in parts[0::2]], parts[1::2]
+        if len(ops) > 2 or not all(sides):
+            return "inequality chain not supported"
+        if len(ops) == 2 and {ops[0][0], ops[1][0]} != {"<"} and {ops[0][0], ops[1][0]} != {">"}:
+            return "inequality chain in mixed directions"
+        try:
+            exprs = [parse_math(s, letters) for s in sides]
+        except MathParseError as exc:
+            return f"inequality: {exc}"
+        if len(ops) == 2 and (exprs[0].free_symbols or exprs[2].free_symbols):
+            return "compound inequality with the unknown outside the middle"
+        relations += [(exprs[i], ops[i], exprs[i + 1]) for i in range(len(ops))]
+        groups.append(len(ops))
+    symbols = set().union(*((lhs - rhs).free_symbols for lhs, _, rhs in relations))
+    if len(symbols) != 1 or (explicit and sp.Symbol(explicit.group("v")) not in symbols):
+        return "inequality without a single unknown"
+    return next(iter(symbols)), tuple(relations), tuple(groups) if len(groups) > 1 else ()
+
+
 def _parse_inequality(q: str) -> Problem | None:
-    """One inequality in one variable: ``2x + 3 < 7``, ``|x - 1| >= 2``, ``-3 < 2x + 1 <= 7``."""
+    """One inequality in one variable (``2x + 3 < 7``, ``|x - 1| >= 2``, ``-3 < 2x + 1 <= 7``), or a system
+    of them joined by "and" (``x + 1 > 3 and 2x - 1 <= 9``)."""
     if _EQUATION_SIGN.search(q) or "->" in q:
         return None
     spans = [s for s in extract_math_spans(q) if _INEQUALITY_SPLIT.search(s)]
+    if not spans:
+        return None
+    if len(spans) > 4:
+        return Problem("unknown", raw=q, note="too many inequalities")
+    read = inequality_relations(q, spans)
+    if isinstance(read, str):
+        return Problem("unknown", raw=q, note=read)
+    var, relations, groups = read
+    return Problem("inequality", raw=q, variable=var, variables=(var,), relations=relations, groups=groups)
+
+
+def _parse_trig(q: str) -> Problem | None:
+    """A trigonometric equation in one unknown, with or without an interval (see ``trig.py``)."""
+    from backend.app.symbolic.trig import TRIG_NAME, TrigAbstain, read_equation
+
+    if not TRIG_NAME.search(q) or not _EQUATION_SIGN.search(q):
+        return None
+    spans = [s for s in extract_math_spans(q) if _EQUATION_SIGN.search(s)]
     if len(spans) != 1:
-        return None if not spans else Problem("unknown", raw=q, note="several inequalities")
-    parts = _INEQUALITY_SPLIT.split(spans[0])
-    sides, ops = [p.strip() for p in parts[0::2]], parts[1::2]
-    if len(ops) > 2 or not all(sides):
-        return Problem("unknown", raw=q, note="inequality chain not supported")
-    if len(ops) == 2 and {ops[0][0], ops[1][0]} != {"<"} and {ops[0][0], ops[1][0]} != {">"}:
-        return Problem("unknown", raw=q, note="inequality chain in mixed directions")
-    explicit = re.search(r"\b(?:for|solve\s+for)\s+(?P<v>[a-z])\b", q, re.I)
-    letters = {explicit.group("v")} if explicit else set()
+        return None
+    explicit = re.search(r"\b(?:for|solve\s+for)\s+(?P<v>theta|alpha|beta|phi|[a-z])\b(?!\s*=)", q, re.I)
     try:
-        exprs = [parse_math(s, letters) for s in sides]
-    except MathParseError as exc:
-        return Problem("unknown", raw=q, note=f"inequality: {exc}")
-    symbols = set().union(*(e.free_symbols for e in exprs))
-    if len(symbols) != 1 or (explicit and sp.Symbol(explicit.group("v")) not in symbols):
-        return Problem("unknown", raw=q, note="inequality without a single unknown")
-    var = next(iter(symbols))
-    if len(ops) == 2 and (exprs[0].free_symbols or exprs[2].free_symbols):
-        return Problem("unknown", raw=q, note="compound inequality with the unknown outside the middle")
-    relations = tuple((exprs[i], ops[i], exprs[i + 1]) for i in range(len(ops)))
-    return Problem("inequality", raw=q, variable=var, variables=(var,), relations=relations)
+        eq = read_equation(q, spans[0], explicit.group("v") if explicit else None)
+    except (TrigAbstain, MathParseError, ValueError, TypeError) as exc:
+        return Problem("unknown", raw=q, note=f"trigonometric equation: {exc}")
+    if eq is None:
+        return None
+    goal = "interval" if eq.domain is not None else "general" if eq.general else "solve"
+    return Problem(
+        "trig", raw=q, variable=eq.var, variables=(eq.var,), equations=((eq.lhs, eq.rhs),), goal=goal, unit=eq.unit,
+        interval=eq.domain.interval if eq.domain else None, note=eq.domain.text if eq.domain else "",
+        text=re.sub(r"\s+", " ", strip_trailing_punctuation(spans[0].strip())),
+    )
 
 
 def _parse_equations(q: str) -> Problem | None:
@@ -414,7 +486,8 @@ def parse_problem(question: str) -> Problem:
     if not q:
         return Problem("unknown", raw=question, note="empty question")
     problem = Problem("unknown", raw=q, note="unsupported problem type")
-    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_equations, _parse_evaluate):
+    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_trig, _parse_equations,
+                   _parse_evaluate):
         parsed = parser(q)
         if parsed is not None:
             problem = _scope_gate(parsed, q)
@@ -442,7 +515,7 @@ def parse_problem(question: str) -> Problem:
 # minimum value of", "in the interval", "Let T = 3", "the product of x and y", a story) is a condition
 # the verifier does not model, and the question is reported as unsupported.
 
-_MATH_WORDS = {*FUNCTIONS, *CONSTANTS, "lim", "infinity", "inf", "infty"}
+_MATH_WORDS = {*FUNCTIONS, *CONSTANTS, *GREEK, "lim", "infinity", "inf", "infty"}
 _COMMON_WORDS = {
     "the", "an", "of", "find", "what", "is", "compute", "calculate", "evaluate", "determine", "value",
     "please", "exact", "answer", "give", "your", "and", "express", "simplest", "form",
@@ -462,10 +535,15 @@ _KIND_WORDS = {
               "positive", "function"},
     "evaluate": {"evaluate", "simplify", "expression", "numerical", "following"},
     "inequality": {"solve", "for", "inequality", "inequalities", "all", "real", "values", "numbers", "number",
-                   "which", "that", "such", "satisfy", "satisfies", "solution", "solutions", "set", "interval",
-                   "notation", "write", "using", "in", "following"},
+                   "which", "that", "such", "satisfy", "satisfies", "satisfying", "solution", "solutions", "set",
+                   "interval", "notation", "write", "using", "in", "following", "system", "both", "simultaneously",
+                   "begin", "end", "cases", "compound"},
     "simplify": {"simplify", "expand", "factor", "completely", "fully", "expression", "following", "multiply",
                  "out"},
+    "trig": {"solve", "for", "if", "all", "real", "solution", "solutions", "general", "values", "angle", "angles",
+             "equation", "in", "on", "over", "within", "interval", "between", "where", "with", "such", "that",
+             "which", "satisfy", "satisfies", "satisfying", "degrees", "degree", "radians", "radian", "numbers",
+             "number", "following"},
 }
 _EQUATION_SIGN = re.compile(r"(?<![<>!])=(?!=)")
 _LETTERS_ONLY = re.compile(r"[\s(),]*(?:\b[a-zA-Z]\b[\s(),]*)+")
@@ -489,6 +567,13 @@ def _scope_gate(problem: Problem, q: str) -> Problem:
         stray = [s for s in extract_math_spans(q) if not _INEQUALITY_SPLIT.search(s) and not _LETTERS_ONLY.fullmatch(s)]
         if stray:
             return Problem("unknown", raw=q, note=f"question uses expressions outside its inequality: {stray[0]}")
+    if problem.kind == "trig":
+        # Besides the equation and its interval, only the name of the unknown may appear.
+        rest = q.replace(problem.note, " ") if problem.note else q
+        stray = [s for s in extract_math_spans(rest) if not _EQUATION_SIGN.search(s) and not _LETTERS_ONLY.fullmatch(s)
+                 and s.strip() not in GREEK]
+        if stray:
+            return Problem("unknown", raw=q, note=f"question uses expressions outside its equation: {stray[0]}")
     if problem.kind in ("equation", "system"):
         # "If x = 3, what is x^2 + 1?" is an evaluation, not the equation x = 3.
         stray = [s for s in extract_math_spans(q) if not _EQUATION_SIGN.search(s) and not _LETTERS_ONLY.fullmatch(s)]

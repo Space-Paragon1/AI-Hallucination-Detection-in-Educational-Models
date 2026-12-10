@@ -76,6 +76,14 @@ eval-values: ## Regenerate the value-problem set and evaluate on its dev split
 	$(PY) -m experiments.benchmark.values
 	$(PY) -m experiments.external.eval_processbench --split value_dev
 
+eval-trig: ## Regenerate the trigonometric-equation set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.trig
+	$(PY) -m experiments.external.eval_processbench --split trig_dev
+
+eval-cond: ## Regenerate the systems / integer-conditions set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.conditions
+	$(PY) -m experiments.external.eval_processbench --split cond_dev
+
 # ---- containers ----
 up: ## docker compose: UI on :8080, API on :8000
 	docker compose up --build -d

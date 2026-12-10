@@ -135,8 +135,10 @@ FUNCTIONS: dict[str, sp.Basic] = {
 }
 _MULTI_ARG = ("binomial", "gcd", "lcm", "log")
 CONSTANTS: dict[str, sp.Basic] = {"pi": sp.pi, "oo": sp.oo}
+# Greek letters used as unknowns (angles): one symbol each, never a product of letters.
+GREEK = ("theta", "alpha", "beta", "phi")
 
-_KNOWN_NAMES = sorted([*FUNCTIONS, *CONSTANTS], key=len, reverse=True)
+_KNOWN_NAMES = sorted([*FUNCTIONS, *CONSTANTS, *GREEK], key=len, reverse=True)
 _FUNC_ALT = "|".join(sorted(FUNCTIONS, key=len, reverse=True))
 
 _ALLOWED_CHARS = re.compile(r"^[0-9A-Za-z\s+\-*/^().,]*$")
@@ -148,7 +150,7 @@ _LETTER_RUN = re.compile(r"[A-Za-z]+")
 # A "simple argument" that may follow a function name without parentheses: ``sin x``,
 # ``ln 2x``, ``cos x^2``, ``sqrt 5``.
 _SIMPLE_ARG = (
-    r"(?:\d+(?:\.\d+)?\s*)?(?:[A-Za-z]|pi)(?![A-Za-z(])(?:\s*\^\s*(?:\d+|\([^()]*\)))?"
+    r"(?:\d+(?:\.\d+)?\s*)?(?:theta|alpha|beta|phi|pi|[A-Za-z])(?![A-Za-z(])(?:\s*\^\s*(?:\d+|\([^()]*\)))?"
     r"|\d+(?:\.\d+)?(?![\d.])"
 )
 _FUNC_POW_SIMPLE = re.compile(
@@ -245,6 +247,7 @@ def _local_namespace(variables: frozenset[str]) -> dict[str, sp.Basic]:
         ns["e"] = sp.E
     ns.update(FUNCTIONS)
     ns.update(CONSTANTS)
+    ns.update({name: sp.Symbol(name) for name in GREEK})
     return ns
 
 
@@ -273,6 +276,8 @@ def prepare(text: str, variables: frozenset[str] = frozenset()) -> str:
         raise MathParseError("empty expression")
     if len(expr) > MAX_EXPR_CHARS:
         raise MathParseError("expression too long")
+    if "°" in expr:
+        expr = _degrees_to_radians(expr)
     if not _ALLOWED_CHARS.match(expr):
         bad = sorted({c for c in expr if not re.match(r"[0-9A-Za-z\s+\-*/^().,]", c)})
         raise MathParseError(f"disallowed characters: {''.join(bad)!r}")
@@ -290,6 +295,32 @@ def prepare(text: str, variables: frozenset[str] = frozenset()) -> str:
     if expr.count("(") != expr.count(")"):
         raise MathParseError("unbalanced parentheses")
     _check_commas(expr)
+    return expr
+
+
+_DEGREE_OPERAND = re.compile(r"(?:\d+(?:\.\d+)?|(?<![A-Za-z])(?:theta|alpha|beta|phi|[A-Za-z]))\s*$")
+
+
+def _degrees_to_radians(expr: str) -> str:
+    """``30°`` -> ``(30*pi/180)``, ``x°`` -> ``(x*pi/180)``, ``(x + 30)°`` -> ``((x + 30)*pi/180)``."""
+    while "°" in expr:
+        at = expr.index("°")
+        head = expr[:at].rstrip()
+        if head.endswith(")"):
+            depth, start = 0, len(head) - 1
+            while start >= 0:
+                depth += {")": 1, "(": -1}.get(head[start], 0)
+                if depth == 0:
+                    break
+                start -= 1
+            if start < 0:
+                raise MathParseError("unbalanced parentheses")
+        else:
+            m = _DEGREE_OPERAND.search(head)
+            if not m:
+                raise MathParseError("degree sign without a number")
+            start = m.start()
+        expr = f"{head[:start]}({head[start:]}*pi/180){expr[at + 1:]}"
     return expr
 
 

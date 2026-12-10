@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.4.0*
+*Technical report, v1.5.0*
 
 ## Abstract
 
@@ -16,9 +16,9 @@ hallucinated answers without blocking any correct answer. The previous version o
 reported AUROC 1.000 on a leaky split, scores AUROC 0.48 to 0.50 on the same data. On 72 hand-written
 tutor answers that include out-of-scope problems, recall is 81.8% with no correct answer blocked; every
 miss is an out-of-scope problem routed to human review. On 2,439 held-out real LLM solutions to competition
-problems (ProcessBench), the scope is the limit: the guard decides 9.4% of solutions and blocks 9.4% of
-wrong ones; 87.2% of its error verdicts are right, 2.6% of correct solutions are blocked, and one wrong
-solution in 2,439 is labelled correct (a right final number after a wrong step). A second small model,
+problems (ProcessBench), the scope is the limit: the guard decides 10.5% of solutions and blocks 10.5% of
+wrong ones; 87.0% of its error verdicts are right, 3.0% of correct solutions are blocked, and three wrong
+solutions in 2,439 are labelled correct (most likely a right final number after a wrong step). A second small model,
 trained on real solutions, orders the answers it cannot decide for review (AUROC 0.57 → 0.76).
 
 ## 1. Problem
@@ -39,7 +39,8 @@ something false, while blocking a correct one costs trust and time.
 Text is normalized (Unicode, LaTeX, Markdown) and parsed by a whitelisting parser that never evaluates
 code (§2.4). The question is mapped to a problem type (linear and quadratic equations in any variable,
 2×2 linear systems, arithmetic, expansion and simplification, derivatives of any order, indefinite and
-definite integrals, and limits) and solved with SymPy.
+definite integrals, limits, and, added in later releases, inequalities and their systems, value problems
+and trigonometric equations) and solved with SymPy.
 
 **Final answer.** The claim is located (`\boxed{}` > "final answer" > "answer is" > named result >
 conclusion phrases > last relation > last informative step). Equations are compared by **real solution
@@ -193,6 +194,14 @@ kind: the final number is right and a step is wrong (`y = √36 = 6`, which drop
 possible value of y³"). ProcessBench labels these wrong; the final-answer check cannot, and the value step
 check (§8) only asks that a relation hold at *some* solution.
 
+v1.5.0 (trigonometric equations, systems and integer conditions, §9) raised dev coverage from 11.0% to
+11.7% with no new false alarm. On test: coverage 9.4% → 10.5%, wrong solutions blocked 9.4% → 10.5%,
+error verdicts right 87.2% → 87.0%, correct solutions blocked 2.6% → 3.0% (95% CI 1.8–4.4%; 25 of 841),
+AUROC 0.757 → 0.757, and three wrong solutions labelled `correct` (one before) of 63 approvals. More
+coverage brings more of both: each newly decided problem adds right verdicts and a few wrong ones, at
+roughly the rate of the problems decided before. The likely cause of the new approvals is the one above;
+it is not confirmed, because test solutions are not inspected.
+
 Three findings. First, the v1.0.0 scope was too generous: questions with conditions the verifier did not
 model ("the largest solution", "a positive integer") were solved as if the condition were absent, and
 numeric relations in prose were read as claims. Most v1.0.0 error verdicts on correct solutions came from
@@ -270,7 +279,41 @@ blocked and 98.4% of wrong answers are. The misses are wrong arithmetic inside "
 the arithmetic check skips because on real solutions such lines are often trials. Like the inequality set,
 this is a specification test; the real-world effect is the ProcessBench result in §6.
 
-## 9. Ordering what cannot be verified
+## 9. Trigonometric equations, systems and integer conditions
+
+**Periodic sets.** A trigonometric equation has infinitely many solutions, and tutors write them in many
+equivalent ways: `π/6 + 2kπ or 5π/6 + 2kπ`, `(-1)^k π/6 + kπ`, `±2π/3 + 2kπ`, or a list on [0, 2π). The
+verifier represents every such set as residues modulo a common period: SymPy's `solveset` gives the truth
+as image sets `a + p·n`, each claimed family is read as `a + p·k` (or two of them for `(-1)^k` and `±`),
+and both are lifted to the least common multiple of their periods, where equality is a comparison of finite
+lists. Lists on an interval are the residues that fall inside it. The comparison names the mistake: a
+missing family, a period too short (`kπ` where the truth needs `2kπ`, so the claim contains false
+solutions) or too long, a solution outside the interval. When the question gives neither an interval nor
+"the general solution", a correct partial list ("x = π/6" for "solve sin x = 1/2") is left unverified,
+because whether one solution suffices is the question's convention, not a fact.
+
+**Units.** A question is in degrees if it writes `°`, the word "degrees", or bounds such as 0 and 360
+without π. In degrees the trigonometric arguments are scaled by π/180 and the equation is solved in
+degrees; an answer that writes π, or a variable outside a trigonometric function, abstains. In radians,
+an answer whose every angle matches the degree reading (`x = 30, 150` for `[0, 2π)`) is reported as degrees
+written for radians. Arithmetic checks elsewhere read `°` the same way, and a numeric claim is false only
+if it is false under every reading (`180° − 30° = 150°`, `sin 30 = 1/2`).
+
+**Systems and integer conditions.** A system of inequalities is solved as the intersection; a step may
+state one inequality's solution, several together, or (for a nonlinear one) a case or half of those. An
+integer condition is a value problem whose number comes from the integer points of the solution set: the
+smallest or largest integer, how many, their sum, optionally restricted to positive or negative integers.
+A step that keeps those integers (`x > 5`, so `x ≥ 6`) is valid. A superset step must keep the solution's
+own boundary points: `−3/2 ≤ x ≤ 19/2` for `|x − 3| ≤ 9/2` is not "one half of a compound" but a wrong
+endpoint, a gap that the inequality set had not exercised.
+
+**Evaluation.** Two generated sets (`data/trig/`, 480 dev and 720 test answers; `data/conditions/`, 630 dev
+and 954 test answers) with misconception errors were used as before: dev until perfect, test once. Every
+test answer is decided, no correct answer is blocked, and one wrong answer of 474 in the conditions set is
+approved. Dev surfaced three generator bugs and eight verifier bugs, listed in the datasheet. These remain
+specification tests; the real-world effect is the ProcessBench result in §6.
+
+## 10. Ordering what cannot be verified
 
 On real solutions nine answers in ten come back `unverified`, and their risk is held in [0.50, 0.59]:
 review, never allow or block (§2.2). The position inside that band is still useful, because it can order
@@ -302,14 +345,14 @@ steps (0.00, 0.27 and 0.86 for the three) does not separate them from the 22 rig
 that interval would still allow the answer at every student level, so the policy is unchanged; deciding
 it needs labelled tutor answers.
 
-## 10. Limitations and next steps
+## 11. Limitations and next steps
 
-- **Coverage of real solutions.** On ProcessBench the verifiers decide 9.4% of solutions. Most of the
+- **Coverage of real solutions.** On ProcessBench the verifiers decide 10.5% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step
   (an LLM that translates, never judges) rather than more patterns.
 - **A right number after a wrong step.** For value problems a `correct` verdict means the final number is
   exact and no step was found wrong, not that every step was checked. On dev no feature separates the
-  three such cases from the right answers (§9); this needs labelled tutor answers.
+  three such cases from the right answers (§10); this needs labelled tutor answers.
 - **Synthetic evaluation.** The benchmark's error model was written by the same developers as the
   verifiers. Production tutor errors include misreadings, unit mistakes and word-problem reasoning,
   none of which HG-Bench contains. The most valuable next step is a teacher-labelled sample of real
@@ -317,8 +360,9 @@ it needs labelled tutor answers.
   disagreements for triage, exist to collect it.
 - **Scope.** Word problems need semantic parsing of the question. A promising extension is an LLM that
   translates the problem into a formal specification, which the existing verifiers then check, so the
-  LLM is never trusted to *judge* correctness itself. Trigonometric equations need periodic solution
-  sets; systems of inequalities, integer conditions and counting with conditions are not modelled.
+  LLM is never trusted to *judge* correctness itself. Counting with conditions, trigonometric equations
+  without a closed-form solution and integer conditions with further constraints ("x is even") are not
+  modelled.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

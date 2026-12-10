@@ -50,20 +50,21 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | **v1.4.0** |
-|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | **87.2%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | **2.6%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | **1²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | **v1.5.0** |
+|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 solutions labelled `correct`. ProcessBench counts a solution as wrong if any step is wrong, even
-when the final answer is right; v1.3.0 checks the final number of many more problems, and on dev the
-same pattern appears twice (`y = √36 = 6`, losing `y = −6`, before a right final answer). Test solutions are
-not inspected, so this cause is the likely one, not a confirmed one.
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0) solutions labelled `correct`. ProcessBench counts a solution as
+wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
+of more problems also approves more of these; on dev the pattern appears as a step that drops a root
+(`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
+is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all).
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -91,6 +92,18 @@ stays unverified. On a generated set of eight families (1,920 held-out answers),
 no correct answer is blocked and 98.4% of wrong ones are; the misses are wrong steps inside "Substitute:"
 lines, which the arithmetic check skips on purpose. On ProcessBench dev, coverage rose from 8.8% to 11.0%
 with no new false alarm. See [docs/results.md](docs/results.md#value-problems).
+
+### Trigonometric equations, systems and integer conditions
+
+v1.5.0 verifies trigonometric equations (sin, cos, tan; linear, double angle, quadratic in one function)
+on an interval or in general, in radians or degrees. Solutions are compared as periodic sets, so
+`π/6 + 2kπ or 5π/6 + 2kπ`, `(-1)^k π/6 + kπ` and a list of angles on [0, 2π) are all read, and the
+feedback names a missing family, a period that is too short, a solution outside the interval or degrees
+written for a radian question. It also verifies systems of inequalities ("x + 1 > 3 and 2x − 5 ≤ 7") and
+integer conditions ("the smallest integer x such that …", "how many integers …", "their sum"). On two new
+generated sets (720 and 954 held-out answers) every answer is decided and no correct answer is blocked;
+one wrong answer of 474 in the second set is approved. On ProcessBench dev, coverage rose from 11.0% to
+11.7% with no new false alarm; on test see the table above. See [docs/results.md](docs/results.md#trigonometric-equations).
 
 ## Quick start
 
@@ -163,6 +176,8 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
 | Inequalities in one variable: linear, compound (`-3 < 2x + 1 ≤ 7`), `\|x − a\|`, quadratic, rational | sign not reversed after dividing by a negative, endpoint wrongly included, one case of an absolute value, "and" for "or", the inside for the outside, an invalid step with a right answer |
 | Value problems: gcd, lcm, remainders, digits, divisors; sum / product / largest / number of solutions; an expression given equations; function values; minimum and maximum; plain counting | wrong number; a root that is not one (`x = 4` when the roots are 2 and 3) anywhere in the work; a wrong completed square; lcm for gcd, `n!` without dividing for repeated letters, a circle counted as a row |
+| Trigonometric equations (sin, cos, tan; linear, double angle, quadratic in one function) on an interval or in general, radians or degrees | a solution in the wrong quadrant or missing, a period too short (`kπ` for `2kπ`) or too long, a solution outside the interval, degrees for radians, one period given as the general solution |
+| Systems of inequalities; integer conditions (smallest / largest integer, how many integers, their sum) | one inequality only, the union for the intersection, the boundary of a strict inequality as the answer, excluded endpoints counted, `b − a` for `b − a + 1` |
 | Numeric claims in **any** solution, including problems it cannot solve | `12 × 7 = 74` in a word problem, `C(10, 3) = 130`, `5! = 100` |
 
 Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`, `\binom`,
@@ -211,6 +226,8 @@ make reproduce   # benchmark → verification → v0.2 baseline → train → ev
 make eval-real   # download ProcessBench (pinned, hash-checked) and score the dev split
 make eval-ineq   # regenerate the inequality set and score its dev split
 make eval-values # regenerate the value-problem set and score its dev split
+make eval-trig   # regenerate the trigonometric-equation set and score its dev split
+make eval-cond   # regenerate the systems / integer-conditions set and score its dev split
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -227,6 +244,8 @@ data/challenge/     72 hand-written tutor answers
 data/legacy/        v0.2 datasets and generators, kept for the baseline
 data/inequalities/  inequality evaluation set (generated; dev and test)
 data/values/        value-problem evaluation set (generated; dev and test)
+data/trig/          trigonometric-equation evaluation set (generated; dev and test)
+data/conditions/    systems and integer-conditions evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
 experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the generated sets
@@ -237,16 +256,16 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 
 ## Limitations
 
-- **Scope**: word problems, trigonometric equations with infinitely many solutions, counting with
-  conditions (adjacency, reflections, identical objects), geometry, matrices and proofs are not verified
-  beyond their arithmetic. Inequalities are verified in one variable over the reals; systems of
-  inequalities, regions in the plane and integer conditions ("the smallest integer x") are out of scope.
-  On real competition solutions (ProcessBench) the verifiers decide about 9% of solutions and catch about
-  9% of errors; the rest go to review.
+- **Scope**: word problems, counting with conditions (adjacency, reflections, identical objects),
+  geometry, matrices and proofs are not verified beyond their arithmetic. Inequalities are verified in one
+  variable over the reals (regions in the plane are out of scope); trigonometric equations only when SymPy
+  gives their solutions in closed form, and integer conditions only on one inequality or system without
+  further conditions ("x is even" stays unverified). On real competition solutions (ProcessBench) the
+  verifiers decide about 10% of solutions and catch about 10% of errors; the rest go to review.
 - **A right final number is not a right solution**: for value problems the final number is exact, but the
   step checks only test that each relation holds at *some* solution, so a step that silently drops a root
-  (`y = √36 = 6`) before a right answer passes. On ProcessBench test this let one wrong solution through as
-  `correct` in v1.3.0.
+  (`y = √36 = 6`) before a right answer passes. On ProcessBench test this most likely let one wrong solution
+  through as `correct` in v1.3.0 and three in v1.5.0.
 - **Risk score on real answers**: unverified answers are ranked by a model trained on ProcessBench
   (AUROC 0.76 on its held-out split), i.e. on competition solutions by open LLMs. Its signals (length,
   tone, a stated final answer) may rank tutor answers differently; check the order on your own data

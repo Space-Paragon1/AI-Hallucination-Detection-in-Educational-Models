@@ -26,8 +26,10 @@ x = sp.Symbol("x")
         (r"Solve $-3 < 2x + 1 \le 7$.", "inequality"),
         ("Solve |x - 2| > 3.", "inequality"),
         ("Solve x^2 - 5x + 6 < 0 and write the solution in interval notation.", "inequality"),
+        # An integer condition on the inequality is a value problem (roadmap phase 11).
+        ("Find the smallest integer x such that 3x > 7.", "value"),
         # Conditions the verifier does not model, or more than one unknown.
-        ("Find the smallest integer x such that 3x > 7.", "unknown"),
+        ("Find the smallest integer x such that 3x > 7 and x is even.", "unknown"),
         ("If x > 0, find x^2.", "unknown"),
         ("Solve 2x + y > 3.", "unknown"),
         ("Solve 1 < x < 3 > 2.", "unknown"),
@@ -157,3 +159,76 @@ def test_inequality_benchmark_is_deterministic_and_disjoint():
     dev = {r["problem_id"] for r in a["ineq_dev"]}
     assert dev.isdisjoint({r["problem_id"] for r in a["ineq_test"]})
     assert {r["question"] for r in a["ineq_dev"]}.isdisjoint({r["question"] for r in a["ineq_test"]})
+
+
+# --- Systems of inequalities and integer conditions (v1.5) ------------------------------------------
+
+SYSTEM_CASES = [
+    ("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.", "x > 2 and x <= 6, so 2 < x <= 6.", "correct"),
+    ("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.", "x > 2 and x <= 6, so (2, 6].", "correct"),
+    ("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.", "x > 2 and x <= 6, so x > 2 or x <= 6.", "incorrect"),
+    ("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.", "x > 2. So x > 2.", "incorrect"),
+    ("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.", "x > 3 and x <= 6, so 2 < x <= 6.", "flawed_reasoning"),
+    ("Solve the compound inequality -2y - 2 ≥ 2 and -2y - 1 < 2.", "y ≤ -2 and y > -3/2, so there is no solution.", "correct"),
+    ("Find all x that satisfy both -3x + 1 < 7 and x - 4 ≤ 0.", "-3x < 6, so x > -2. x ≤ 4. So -2 < x ≤ 4.", "correct"),
+    ("Find all x that satisfy both -3x + 1 < 7 and x - 4 ≤ 0.", "-3x < 6, so x < -2. x ≤ 4. So x < -2.", "incorrect"),
+]
+
+INTEGER_CASES = [
+    ("What is the smallest integer x such that 3x > 7?", "x > 7/3, so the smallest integer is 3.", "correct"),
+    ("What is the smallest integer x such that 3x > 7?", "x > 7/3 ≈ 2.33, so x = 2.", "incorrect"),
+    ("What is the largest integer n such that 2n - 6 < -19?", "2n < -13, n < -13/2, so n = -7.", "correct"),
+    ("What is the largest integer n such that 2n - 6 < -19?", "2n < -13, n < -13/2, so n = -6.", "incorrect"),
+    ("What is the greatest integer x for which 2x + 8 < -6?", "2x < -14, x < -7, so the answer is -7.", "incorrect"),
+    ("How many integers satisfy -23 ≤ 3n - 2 ≤ 13?", "-21 ≤ 3n ≤ 15, -7 ≤ n ≤ 5, so there are 13.", "correct"),
+    ("How many integers satisfy -23 ≤ 3n - 2 ≤ 13?", "-21 ≤ 3n ≤ 15, -7 ≤ n ≤ 5, so 5 - (-7) = 12.", "incorrect"),
+    ("How many positive integers x satisfy |x - 1| ≤ 13/2?", "-11/2 ≤ x ≤ 15/2, so x = 1, ..., 7: there are 7.", "correct"),
+    ("Find the sum of all integers x such that |x - 4| ≤ 3.", "1 ≤ x ≤ 7, so 1 + 2 + ... + 7 = 28.", "correct"),
+    ("Find the sum of all integers x such that |x - 4| ≤ 3.", "1 ≤ x ≤ 9, so 1 + 2 + ... + 7 = 28.", "flawed_reasoning"),
+    ("Find the sum of the integer solutions of n^2 - 2n - 3 < 0.", "(n + 1)(n - 3) < 0, so -1 < n < 3: 0 + 1 + 2 = 3.", "correct"),
+    ("Find the sum of the integer solutions of n^2 - 2n - 3 < 0.", "(n + 1)(n - 3) < 0, so -1 < n < 3: -1 + 0 + 1 + 2 + 3 = 5.", "incorrect"),
+]
+
+
+@pytest.mark.parametrize("question, answer, verdict", SYSTEM_CASES + INTEGER_CASES)
+def test_systems_and_integer_conditions(question, answer, verdict):
+    assert analyze(question, answer).verdict == verdict
+
+
+def test_system_and_integer_condition_parsing():
+    p = parse_problem("Solve the system of inequalities x + 1 > 3 and 2x - 5 <= 7.")
+    assert p.kind == "inequality" and len(p.relations) == 2
+    assert p.describe().startswith("Solve the system")
+    p = parse_problem("How many positive integers x satisfy |x - 1| ≤ 13/2?")
+    assert p.kind == "value" and p.relations
+    assert parse_problem("What is the smallest integer x such that 3x > 7 and x is a multiple of 5?").kind == "unknown"
+
+
+def test_integer_runs():
+    from backend.app.symbolic.value import integer_runs
+
+    assert integer_runs(sp.Interval.open(sp.Rational(7, 3), 6)) == [(3, 5)]
+    assert integer_runs(sp.Interval(-2, 2) - sp.FiniteSet(0)) == [(-2, -1), (1, 2)]
+    assert integer_runs(sp.Interval.Lopen(2, sp.oo)) == [(3, sp.oo)]
+    assert integer_runs(sp.Interval.open(sp.Rational(1, 3), sp.Rational(2, 3))) == []
+
+
+def test_superset_step_must_keep_the_boundary():
+    # "one half" of |x - 3| <= 9/2 keeps a boundary point; an interval with a boundary of its own is wrong
+    ok = analyze("Find the number of integers x such that |x - 3| ≤ 9/2.", "x ≥ -3/2 and x ≤ 15/2, so x = -1, ..., 7: there are 9.")
+    assert ok.verdict == "correct"
+    bad = analyze("Find the number of integers x such that |x - 3| ≤ 9/2.", "-3/2 ≤ x ≤ 19/2, so x = -1, ..., 7: there are 9.")
+    assert bad.verdict == "flawed_reasoning"
+
+
+@pytest.mark.parametrize("module, split", [("trig", "trig"), ("conditions", "cond")])
+def test_v15_benchmarks_are_deterministic_and_disjoint(module, split):
+    import importlib
+
+    generate = importlib.import_module(f"experiments.benchmark.{module}").generate
+    a, b = generate(seed=7, n_dev=3, n_test=3), generate(seed=7, n_dev=3, n_test=3)
+    assert a == b
+    dev, test = a[f"{split}_dev"], a[f"{split}_test"]
+    assert {r["problem_id"] for r in dev}.isdisjoint({r["problem_id"] for r in test})
+    assert {r["question"] for r in dev}.isdisjoint({r["question"] for r in test})
+    assert {r["label_hallucinated"] for r in dev} == {0, 1}

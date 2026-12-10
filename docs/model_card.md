@@ -1,4 +1,4 @@
-# Model card: Hallucination Guard risk model v1.4.0
+# Model card: Hallucination Guard risk model v1.5.0
 
 Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
 `backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
@@ -47,7 +47,7 @@ evidence masked ("verifier dropout", 4,996 rows), so that behaviour without evid
 than extrapolated. Calibration uses HG-Bench `dev` (original + masked). Neither `test` split, nor
 `test_ood`, nor the challenge set, is used for training or calibration.
 
-The review section is trained on real LLM solutions: the 855 ProcessBench *dev* solutions (733 problems,
+The review section is trained on real LLM solutions: the 849 ProcessBench *dev* solutions (727 problems,
 63% with an error) that the verifiers leave unverified. Platt scaling is fitted on 5×5-fold out-of-fold
 predictions grouped by problem. ProcessBench *test* is never used for training.
 
@@ -63,11 +63,11 @@ Frozen first evaluation of the held-out data. The full deployed system is the mo
 | Challenge (n = 72) | 0.986 [0.957, 0.998] | 81.8% [67.7, 93.8] | 0.0% [0, 0] | 15.4% | 0.010 |
 
 **Real LLM solutions.** On 2,439 held-out ProcessBench solutions (competition math, expert labels), the
-v1.4.0 system's error verdicts are right 87.2% of the time, 2.6% of correct solutions are blocked, and one
-wrong solution is labelled `correct` (a right final number after a wrong step; 0 in v1.1.0 and v1.2.0). It
-decides only 9.4% of solutions. The risk's AUROC there was 0.57 up to v1.3.0, because the synthetic-data
-model barely ranks answers the verifiers could not check; with the review section it is **0.757**
-[0.736, 0.778] (grouped cross-validation on dev had predicted 0.80). This is why the risk of an
+v1.5.0 system's error verdicts are right 87.0% of the time, 3.0% of correct solutions are blocked, and three
+wrong solutions are labelled `correct` (most likely a right final number after a wrong step; 0 in v1.1.0 and
+v1.2.0, 1 in v1.3.0 and v1.4.0). It decides only 10.5% of solutions. The risk's AUROC there was 0.57 up to
+v1.3.0, because the synthetic-data model barely ranks answers the verifiers could not check; with the review
+section it is **0.757** [0.737, 0.778] (grouped cross-validation on dev had predicted 0.80). This is why the risk of an
 `unverified` answer is confined to [0.50, 0.59] since v1.1.0. In v1.0.0 the model extrapolated to about
 0.8 and blocked 54% of correct solutions. Details are in [results.md](results.md).
 

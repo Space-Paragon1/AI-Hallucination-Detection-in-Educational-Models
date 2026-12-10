@@ -1,0 +1,230 @@
+{
+ "split": "trig_dev",
+ "model_version": "1.5.0+263f8b62b80d",
+ "verifier_code_version": "263f8b62b80d",
+ "thresholds": {
+  "warn": 0.4,
+  "block": 0.7
+ },
+ "overall": {
+  "n": 480,
+  "n_problems": 120,
+  "error_rate": 0.5,
+  "coverage": 1.0,
+  "verdicts": {
+   "correct": {
+    "error": 0,
+    "correct": 240
+   },
+   "incorrect": {
+    "error": 195,
+    "correct": 0
+   },
+   "flawed_reasoning": {
+    "error": 45,
+    "correct": 0
+   },
+   "unverified": {
+    "error": 0,
+    "correct": 0
+   }
+  },
+  "precision_error_verdict": 1.0,
+  "precision_correct_verdict": 1.0,
+  "recall_error_verdict": 1.0,
+  "blocked_error": 1.0,
+  "blocked_correct": 0.0,
+  "flagged_correct": 0.0,
+  "auroc": 1.0,
+  "processbench_f1": null,
+  "processbench_acc_error": null,
+  "processbench_acc_correct": null,
+  "step_exact_when_flagged": null,
+  "step_not_after_gold_when_flagged": null,
+  "ci95": {
+   "auroc": [
+    1.0,
+    1.0
+   ],
+   "blocked_error": [
+    1.0,
+    1.0
+   ],
+   "blocked_correct": [
+    0.0,
+    0.0
+   ],
+   "flagged_correct": [
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "subsets": {
+  "trig_degrees": {
+   "n": 160,
+   "n_problems": 40,
+   "error_rate": 0.5,
+   "coverage": 1.0,
+   "verdicts": {
+    "correct": {
+     "error": 0,
+     "correct": 80
+    },
+    "incorrect": {
+     "error": 68,
+     "correct": 0
+    },
+    "flawed_reasoning": {
+     "error": 12,
+     "correct": 0
+    },
+    "unverified": {
+     "error": 0,
+     "correct": 0
+    }
+   },
+   "precision_error_verdict": 1.0,
+   "precision_correct_verdict": 1.0,
+   "recall_error_verdict": 1.0,
+   "blocked_error": 1.0,
+   "blocked_correct": 0.0,
+   "flagged_correct": 0.0,
+   "auroc": 1.0,
+   "processbench_f1": null,
+   "processbench_acc_error": null,
+   "processbench_acc_correct": null,
+   "step_exact_when_flagged": null,
+   "step_not_after_gold_when_flagged": null,
+   "ci95": {
+    "auroc": [
+     1.0,
+     1.0
+    ],
+    "blocked_error": [
+     1.0,
+     1.0
+    ],
+    "blocked_correct": [
+     0.0,
+     0.0
+    ],
+    "flagged_correct": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "trig_general": {
+   "n": 160,
+   "n_problems": 40,
+   "error_rate": 0.5,
+   "coverage": 1.0,
+   "verdicts": {
+    "correct": {
+     "error": 0,
+     "correct": 80
+    },
+    "incorrect": {
+     "error": 57,
+     "correct": 0
+    },
+    "flawed_reasoning": {
+     "error": 23,
+     "correct": 0
+    },
+    "unverified": {
+     "error": 0,
+     "correct": 0
+    }
+   },
+   "precision_error_verdict": 1.0,
+   "precision_correct_verdict": 1.0,
+   "recall_error_verdict": 1.0,
+   "blocked_error": 1.0,
+   "blocked_correct": 0.0,
+   "flagged_correct": 0.0,
+   "auroc": 1.0,
+   "processbench_f1": null,
+   "processbench_acc_error": null,
+   "processbench_acc_correct": null,
+   "step_exact_when_flagged": null,
+   "step_not_after_gold_when_flagged": null,
+   "ci95": {
+    "auroc": [
+     1.0,
+     1.0
+    ],
+    "blocked_error": [
+     1.0,
+     1.0
+    ],
+    "blocked_correct": [
+     0.0,
+     0.0
+    ],
+    "flagged_correct": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "trig_interval": {
+   "n": 160,
+   "n_problems": 40,
+   "error_rate": 0.5,
+   "coverage": 1.0,
+   "verdicts": {
+    "correct": {
+     "error": 0,
+     "correct": 80
+    },
+    "incorrect": {
+     "error": 70,
+     "correct": 0
+    },
+    "flawed_reasoning": {
+     "error": 10,
+     "correct": 0
+    },
+    "unverified": {
+     "error": 0,
+     "correct": 0
+    }
+   },
+   "precision_error_verdict": 1.0,
+   "precision_correct_verdict": 1.0,
+   "recall_error_verdict": 1.0,
+   "blocked_error": 1.0,
+   "blocked_correct": 0.0,
+   "flagged_correct": 0.0,
+   "auroc": 1.0,
+   "processbench_f1": null,
+   "processbench_acc_error": null,
+   "processbench_acc_correct": null,
+   "step_exact_when_flagged": null,
+   "step_not_after_gold_when_flagged": null,
+   "ci95": {
+    "auroc": [
+     1.0,
+     1.0
+    ],
+    "blocked_error": [
+     1.0,
+     1.0
+    ],
+    "blocked_correct": [
+     0.0,
+     0.0
+    ],
+    "flagged_correct": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "problem_kinds": {
+  "trig": 480
+ }
+}

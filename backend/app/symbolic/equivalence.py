@@ -135,6 +135,17 @@ class SolutionSet:
         return " or ".join(f"{var} = {pretty(v)}" for v in self.values)
 
 
+def tidy_math(text: str) -> str:
+    """Question text as a person writes it: ((1)/(2)) -> 1/2, 2^(4) -> 2^4, <= -> ≤."""
+    import re
+
+    for _ in range(3):
+        text = re.sub(r"\(\((-?[\w.]+)\)/\((-?[\w.]+)\)\)", r"\1/\2", text)
+    text = re.sub(r"\^\((-?[\w.]+)\)", r"^\1", text)
+    text = re.sub(r"(?<![A-Za-z])pi(?![A-Za-z])", "π", text)
+    return re.sub(r"\s+", " ", text.replace("<=", "≤").replace(">=", "≥")).strip()
+
+
 def pretty(expr: sp.Basic) -> str:
     """Compact, student-facing rendering (``x^2``, ``sqrt(x)``, ``ln(x)``)."""
     import re

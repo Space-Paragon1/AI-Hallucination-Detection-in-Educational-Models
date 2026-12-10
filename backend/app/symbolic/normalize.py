@@ -23,6 +23,14 @@ _UNICODE_REPLACEMENTS = {
     "÷": "/",
     "∕": "/",
     "π": "pi",
+    "θ": " theta ",
+    "α": " alpha ",
+    "β": " beta ",
+    "φ": " phi ",
+    "ϕ": " phi ",
+    "º": "°",  # masculine ordinal, often typed for the degree sign
+    "˚": "°",
+    "∈": " in ",
     "∞": "oo",
     "→": "->",
     "⟶": "->",
@@ -44,6 +52,12 @@ _UNICODE_REPLACEMENTS = {
 }
 
 _LATEX_SIMPLE = [
+    # Degrees: 30^\circ, 30^{\circ}, 30\degree -> 30°
+    (r"\^\s*\{\s*\\circ\s*\}", "°"),
+    (r"\^\s*\\circ\b", "°"),
+    (r"(?<=[\d)])\s*\\circ\b|\\degree\b", "°"),  # not "f \circ g" (composition)
+    # Greek unknowns, spaced so that "\sin\theta" reads "sin theta"
+    (r"\\(?:var)?(theta|alpha|beta|phi)\b", r" \1 "),
     (r"\\left\s*\(", "("),
     (r"\\right\s*\)", ")"),
     # Square brackets are kept: they close intervals ("(-oo, 1/2]"); expressions map them to parentheses later.

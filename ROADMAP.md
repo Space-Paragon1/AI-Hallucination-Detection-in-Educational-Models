@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–10 are done (latest release v1.4.0). Phase 11 is next and free; 12–14 need
+**Status:** Phases 0–11 are done (latest release v1.5.0). Every free phase is finished: 12–14 need
 money or people; 15–17 are later. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
@@ -19,7 +19,7 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
 | 8 | Inequalities | done (release v1.2.0; two follow-up fixes in v1.3.0) |
 | 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
 | 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
-| 11 | More problem types: trig equations, systems of inequalities, integer conditions | next (free) |
+| 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
 | 12 | Teacher-labelled real tutor answers | needs people |
 | 13 | Word problems via LLM formalization | needs paid API |
 | 14 | LLM-as-judge baseline and hybrid | needs paid API |
@@ -210,10 +210,25 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
       at "allow" for every student level, so the policy is unchanged. Deciding this needs labelled tutor
       answers (Phase 12), not 25 competition solutions
 
-## Phase 11: More problem types (next, free)
+## Phase 11: More problem types (done, release v1.5.0)
 
-- [ ] Trigonometric equations (periodic solution sets)
-- [ ] Systems of inequalities and integer conditions ("the smallest integer x")
+- [x] Trigonometric equations (periodic solution sets): sin, cos and tan equations (linear, double angle,
+      quadratic in one function) solved with SymPy and stored as residues modulo a common period, so
+      families (`π/6 + 2kπ`, `(-1)^k π/6 + kπ`, `±2π/3 + 2kπ`) and lists of angles on an interval compare as
+      sets. Degrees are read from `°`, the word "degrees" or bounds such as 360, and an answer in degrees to a
+      question in radians is caught. Without an interval or "general solution", a correct partial list is
+      left unverified. Steps: every solution set a step states must be a subset or superset of the truth
+- [x] Systems of inequalities ("x + 1 > 3 and 2x − 5 ≤ 7", "satisfy both", compound written with "and"):
+      solved as the intersection; a step may state one inequality's solution or several together
+- [x] Integer conditions ("the smallest integer x such that …", "how many positive integers …", "the sum of
+      the integers …"), answered from the integer points of the solution set; a step that keeps those
+      integers ("x > 5, so x ≥ 6") is valid
+- [x] Arithmetic written in degrees (`180° − 30° = 150°`, `sin 30 = 1/2`): a claim is false only if it is
+      false under every reading of the degree signs
+- [x] A superset step must keep the solution's own boundary points (`−3/2 ≤ x ≤ 19/2` for `|x − 3| ≤ 9/2`
+      was accepted as "one half of a compound")
+- [x] Two generated evaluation sets (`data/trig/`, `data/conditions/`), dev fixed until perfect, test scored
+      once. ProcessBench dev: coverage 11.0% → 11.7%, wrong solutions blocked 13.0% → 13.5%, no false alarm
 
 ## Phase 12: Teacher-labelled real tutor answers (needs people)
 

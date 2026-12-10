@@ -531,6 +531,14 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
             return verify_inequality_final(problem, answer)
         except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
             return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
+    if problem.kind == "trig":
+        from backend.app.symbolic.trig import TrigAbstain
+        from backend.app.verifiers.trig import verify_trig_final
+
+        try:
+            return verify_trig_final(problem, answer)
+        except (TrigAbstain, MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
+            return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
     answer_norm = normalize_text(answer)
     targets = frozenset(v.name for v in problem.variables) if problem.kind in ("equation", "system", "value") else frozenset()
     region = extract_final_region(answer, targets)

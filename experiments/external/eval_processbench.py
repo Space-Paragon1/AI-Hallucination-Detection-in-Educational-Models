@@ -158,14 +158,15 @@ def print_summary(res: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test"])
+    parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test",
+                                                              "trig_dev", "trig_test", "cond_dev", "cond_test"])
     parser.add_argument("--freeze", metavar="TAG", help="write a frozen, never-overwritten result file")
     parser.add_argument("--n-boot", type=int, default=1000)
     args = parser.parse_args()
     res = evaluate(args.split, args.n_boot)
     print_summary(res)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    prefix = {"pb": "processbench", "ineq": "inequality", "value": "value"}[args.split.split("_")[0]]
+    prefix = {"pb": "processbench", "ineq": "inequality", "value": "value", "trig": "trig", "cond": "conditions"}[args.split.split("_")[0]]
     (RESULTS_DIR / f"{prefix}_{args.split}.json").write_text(json.dumps(res, indent=1) + "\n")
     if args.freeze:
         path = RESULTS_DIR / f"{prefix}_{args.split}_{args.freeze}.json"

@@ -339,6 +339,9 @@ RELEASE_CHANGES = {
     "whole-count wording; \"not correct\" read as disowning a line; limits written \"lim x → a of f(x)\"",
     "1.4.0": "Review model: unverified answers are ordered inside the review band by a model trained on ProcessBench "
     "dev (no verdict or action changes); reasons follow the side of the average a feature is on; batch view sorts by risk",
+    "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
+    "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
+    "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
     "1.3.0": "Value problems (gcd, remainders, digits, divisors, goals over solutions, function values, extreme values, "
     "plain counting) with step checks; gcd/lcm of any number of integers; LaTeX shorthand (\\frac12, \\log_2 8); "
     "a true identity is no longer read as an equation step",
@@ -367,12 +370,12 @@ INEQ_ERRORS = {
 def inequality_section(runs: list[tuple[str, dict]]) -> list[str]:
     if not runs:
         return []
-    tag, run = runs[-1]
+    run = runs[-1][1]
     o = run["overall"]
     lines = [
         "## Inequalities",
         "",
-        f"Added in v{tag}. Solutions are exact sets over the reals (`sympy.solveset`), and a claim is compared",
+        f"Added in v{runs[0][0]}. Solutions are exact sets over the reals (`sympy.solveset`), and a claim is compared",
         "endpoint by endpoint, so the feedback names the mistake (a reversed sign, an endpoint that should be",
         "excluded). Claims may be relations, compounds, unions with \"or\" or ∪, interval notation, \"no solution\"",
         "or \"all real numbers (except c)\". A step in a linear inequality must keep the solution set exactly; in a",
@@ -433,12 +436,12 @@ VALUE_ERRORS = {
 def value_section(runs: list[tuple[str, dict]]) -> list[str]:
     if not runs:
         return []
-    tag, run = runs[-1]
+    run = runs[-1][1]
     o = run["overall"]
     lines = [
         "## Value problems",
         "",
-        f"Added in v{tag}. Many questions ask for one number derived from what they state: a gcd, a remainder, the sum",
+        f"Added in v{runs[0][0]}. Many questions ask for one number derived from what they state: a gcd, a remainder, the sum",
         "of the solutions of an equation, f(g(2)), the minimum of a quadratic, the arrangements of a word's letters.",
         "The value is computed exactly (integer arithmetic for number theory, with size limits; SymPy otherwise) and",
         "the tutor's final number is compared with it. A question is claimed only if every prose word belongs to the",
@@ -477,6 +480,99 @@ def value_section(runs: list[tuple[str, dict]]) -> list[str]:
     return lines
 
 
+def load_frozen(prefix: str, split: str) -> list[tuple[str, dict]]:
+    """Frozen held-out runs of one generated set (`{prefix}_{split}_v*.json`), oldest release first."""
+    paths = sorted(RESULTS.glob(f"{prefix}_{split}_v*.json"), key=_version_key)
+    return [(p.stem.rsplit("_v", 1)[1], json.loads(p.read_text())) for p in paths]
+
+
+TRIG_ERRORS = {
+    "one_quadrant / wrong_quadrant": "one solution only, or the second one in the wrong quadrant (π + a for a sine, 180° - a for a cosine)",
+    "special_angle / sign_slip": "π/3 for π/6 and back, the sign of the value lost while isolating the function",
+    "extra_solution / half_interval": "a solution outside the interval, sin 2x solved only for x in [0, π)",
+    "degrees_for_radians": "degrees written for a question in radians",
+    "period_halved / period_doubled / one_family / particular_only": "general solutions: kπ for 2kπ, 2kπ for a tangent, "
+    "one family missing, the solutions in one period given as the general solution",
+    "final_transcription": "a correct derivation copied out wrongly",
+    "invalid_step_correct_final": "a wrong step with a right final answer",
+}
+COND_ERRORS = {
+    "one_inequality / union_instead": "a system answered with one inequality, or with the union",
+    "sign_not_reversed / endpoint_swap": "dividing by a negative without reversing the sign, an endpoint included wrongly",
+    "boundary_included / rounded_wrong_way": "the boundary of a strict inequality as the smallest integer, rounding the wrong way",
+    "endpoints_counted / off_by_one / positives_only": "counting or adding the excluded endpoints, b - a for b - a + 1, "
+    "the negative integers left out of a sum",
+    "final_transcription": "a correct derivation copied out wrongly",
+    "invalid_step_correct_final": "a wrong step with a right final answer",
+}
+
+
+def _generated_section(title: str, intro: list[str], where: str, errors: dict, runs: list[tuple[str, dict]], note: list[str]) -> list[str]:
+    if not runs:
+        return []
+    run = runs[-1][1]
+    o = run["overall"]
+    lines = [
+        f"## {title}",
+        "",
+        f"Added in v{runs[0][0]}. " + intro[0],
+        *intro[1:],
+        "",
+        f"**Evaluation set.** `{where}` ({o['n']} test answers from {o['n_problems']} problems; dev is separate and",
+        "disjoint by question), with errors that model known misconceptions:",
+        "",
+        *[f"- `{k}`: {v}" for k, v in errors.items()],
+        "",
+        "| Family | n | Coverage | Error verdicts right | Errors blocked | Correct blocked |",
+        "|---|---|---|---|---|---|",
+    ]
+    for name, s in run["subsets"].items():
+        lines.append(
+            f"| {name} | {s['n']} | {_pct(s['coverage'])} | {_pct(s['precision_error_verdict'])} "
+            f"| {_pct(s['blocked_error'])} | {_pct(s['blocked_correct'])} |"
+        )
+    lines.append(
+        f"| **all** | {o['n']} | {_pct(o['coverage'])} | {_pct(o['precision_error_verdict'])} | {_pct(o['blocked_error'])} "
+        f"| {_pct(o['blocked_correct'])} |"
+    )
+    return [*lines, "", f"Scored once with model `{run['model_version']}`. " + note[0], *note[1:], ""]
+
+
+def trig_section(runs: list[tuple[str, dict]]) -> list[str]:
+    return _generated_section(
+        "Trigonometric equations",
+        [
+            "Equations in sin, cos and tan (linear, double angle, quadratic in one function) are solved",
+            "with SymPy as periodic sets: every solution is a residue modulo a common period, so \"π/6 + 2kπ or 5π/6 + 2kπ\",",
+            "\"(-1)^k π/6 + kπ\" and a list of angles on an interval are compared as sets, and a family whose period is",
+            "too short or too long is named. Degrees are read from °, the word \"degrees\" or bounds such as 360; an",
+            "answer in degrees to a question in radians is caught. When the question gives no interval and does not",
+            "ask for the general solution, a correct but partial list is left unverified.",
+        ],
+        "data/trig/",
+        TRIG_ERRORS,
+        runs,
+        ["As with the other generated sets, **this is a specification test, not an accuracy estimate**:",
+         "generator and verifier were written together and fixed on dev."],
+    )
+
+
+def cond_section(runs: list[tuple[str, dict]]) -> list[str]:
+    return _generated_section(
+        "Systems of inequalities and integer conditions",
+        [
+            "A system (\"x + 1 > 3 and 2x - 5 ≤ 7\") is solved as the intersection, and a step may",
+            "solve one of its inequalities or several together. An integer condition (\"the smallest integer x such",
+            "that ...\", \"how many positive integers ...\", \"the sum of the integers ...\") is answered from the integer",
+            "points of the solution set, and a step that keeps those integers (\"x > 5, so x ≥ 6\") is valid.",
+        ],
+        "data/conditions/",
+        COND_ERRORS,
+        runs,
+        ["**A specification test, not an accuracy estimate** (generator and verifier written together, fixed on dev)."],
+    )
+
+
 def render(
     frozen: dict,
     current: dict,
@@ -484,6 +580,8 @@ def render(
     processbench: list[tuple[str, dict]] | None = None,
     inequality: list[tuple[str, dict]] | None = None,
     value: list[tuple[str, dict]] | None = None,
+    trig: list[tuple[str, dict]] | None = None,
+    cond: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -617,6 +715,8 @@ def render(
     lines += ["", *processbench_section(processbench or [])]
     lines += inequality_section(inequality or [])
     lines += value_section(value or [])
+    lines += trig_section(trig or [])
+    lines += cond_section(cond or [])
     lines += [
         "",
         "## Threats to validity",
@@ -628,8 +728,9 @@ def render(
         "  run was used for error analysis (five extraction bugs were fixed; the pre-fix run is kept in",
         "  `experiments/results/challenge_first_pass.jsonl`). Treat it as an honest smoke test, not a benchmark.",
         "- **Scope.** Linear and quadratic equations, 2×2 linear systems, arithmetic, polynomial expansion, derivatives,",
-        "  integrals (indefinite and definite), limits, one-variable inequalities and value problems (number theory,",
-        "  goals over solutions, function values, extreme values, plain counting). Everything else is *unverified*: it",
+        "  integrals (indefinite and definite), limits, one-variable inequalities and their systems, trigonometric",
+        "  equations, and value problems (number theory, goals over solutions, function values, extreme values, plain",
+        "  counting, integer conditions). Everything else is *unverified*: it",
         "  is routed to a human, never auto-approved, but it is also not detected. On real solutions (ProcessBench)",
         "  that is still about nine answers in ten.",
         "- **Real solutions.** ProcessBench (above) is real LLM output, but competition math rather than tutoring. A",
@@ -649,7 +750,11 @@ def main() -> None:
     fig_reliability(RESULTS / "predictions_frozen", ASSETS / "results-reliability.png")
     fig_error_types(frozen, ASSETS / "results-error-types.png")
     (DOCS / "results.md").write_text(
-        render(frozen, current, train_m, load_processbench(), load_inequality(), load_value()), encoding="utf-8"
+        render(
+            frozen, current, train_m, load_processbench(), load_inequality(), load_value(),
+            load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
+        ),
+        encoding="utf-8",
     )
     print("docs/results.md and docs/assets/results-*.png written")
 

@@ -1,0 +1,62 @@
+{
+  "seed": 2030,
+  "splits": {
+    "cond_dev": {
+      "n": 630,
+      "sha256_16": "db0bd21db3d4d2a0",
+      "label_counts": {
+        "0": 320,
+        "1": 310
+      },
+      "families": {
+        "ineq_system": 160,
+        "int_extreme": 150,
+        "int_count": 160,
+        "int_sum": 160
+      },
+      "error_types": {
+        "none": 320,
+        "invalid_step_correct_final": 96,
+        "one_inequality": 17,
+        "union_instead": 11,
+        "endpoint_swap": 12,
+        "sign_not_reversed": 8,
+        "final_transcription": 95,
+        "rounded_wrong_way": 7,
+        "boundary_included": 8,
+        "off_by_one": 22,
+        "endpoints_counted": 17,
+        "positives_only": 17
+      }
+    },
+    "cond_test": {
+      "n": 954,
+      "sha256_16": "e0e90323b4733e24",
+      "label_counts": {
+        "0": 480,
+        "1": 474
+      },
+      "families": {
+        "ineq_system": 240,
+        "int_extreme": 234,
+        "int_count": 240,
+        "int_sum": 240
+      },
+      "error_types": {
+        "none": 480,
+        "final_transcription": 152,
+        "one_inequality": 27,
+        "union_instead": 26,
+        "invalid_step_correct_final": 135,
+        "endpoint_swap": 14,
+        "sign_not_reversed": 10,
+        "rounded_wrong_way": 9,
+        "boundary_included": 14,
+        "off_by_one": 36,
+        "endpoints_counted": 25,
+        "positives_only": 26
+      }
+    }
+  },
+  "question_overlap": 0
+}

@@ -110,6 +110,16 @@ model.
 
 As for inequalities: same script and metrics, no step-location metrics, not used for training.
 
+## Trigonometric equations, systems and integer conditions
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate (seeds 2029, 2030) | `python -m experiments.benchmark.trig`, `python -m experiments.benchmark.conditions` | `data/trig/trig_{dev,test}.jsonl`, `data/conditions/cond_{dev,test}.jsonl`, manifests |
+| 2. Development | `make eval-trig`, `make eval-cond` | `experiments/results/trig_trig_dev.json`, `conditions_cond_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split trig_test --freeze vX.Y.Z` (and `cond_test`) | `experiments/results/trig_trig_test_vX.Y.Z.json`, `conditions_cond_test_vX.Y.Z.json` |
+
+Same script and metrics, not used for training.
+
 ## Feedback loop
 
 ```bash

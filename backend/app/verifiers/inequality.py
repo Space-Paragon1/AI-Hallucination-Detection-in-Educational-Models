@@ -33,18 +33,19 @@ _ALL_REALS = re.compile(r"\ball\s+real\s+(?:numbers|values)\b|\bevery\s+real\b|\
 _EXCEPT = re.compile(r"\b(?:except|other\s+than|excluding|apart\s+from|but\s+not)\b", re.I)
 _UNION = re.compile(r"\bor\b|∪|\bU\b|\bunion\b", re.I)
 _INTERSECTION = re.compile(r"\band\b|∩", re.I)
-# Words that restart the claim: "the critical points are x = 2 and x = 3, so the solution is 2 < x < 3".
-_CONCLUSION = re.compile(r"\b(?:so|thus|therefore|hence|solution|answer|gives|get|is|are)\b|=>|:", re.I)
 _NOT_A_CLAIM = re.compile(
     r"\b(?:test\w*|try\w*|pick\w*|choos\w*|sample|e\.g\.|for\s+example|plug\w*|check\w*|verif\w*|substitut\w*|"
     r"critical|boundary|endpoints?|zeros?|roots?)\b",
     re.I,
 )
+# Words that restart the claim: "the critical points are x = 2 and x = 3, so the solution is 2 < x < 3".
 _CONCLUSION = re.compile(
     r"\b(?:so|therefore|thus|hence|giving|which\s+gives|the\s+solution(?:\s+set)?\s+is|the\s+answer\s+is|"
     r"final\s+answer)\b",
     re.I,
 )
+# Between two relations, a lone colon or arrow also restarts it: "With x >= 1: 1 <= x < 3".
+_RESTART = re.compile(r"\s*(?::|=>|->)\s*")
 _NOT_SOLUTION = re.compile(
     r"\b(?:not\s+(?:a\s+)?solutions?|is\s*n't\s+a\s+solution|fails|does\s*n[o']?t\s+(?:work|satisfy|hold))\b", re.I
 )
@@ -288,7 +289,7 @@ def parse_claim(region: str, var: sp.Symbol) -> Claim | None:
             result, texts = sp.Union(result, cur[2]), [*texts, joiner, cur[3]]
         elif _INTERSECTION.search(between) and not _CONCLUSION.search(between):
             result, texts = sp.Intersection(result, cur[2]), [*texts, "and", cur[3]]
-        elif _CONCLUSION.search(between):
+        elif _CONCLUSION.search(between) or _RESTART.fullmatch(between):
             result, texts = cur[2], [cur[3]]  # what came before was not the answer
         elif result == cur[2]:
             texts = [*texts, "i.e.", cur[3]]  # the same set restated: "x < 4, i.e. (-oo, 4)"
@@ -347,7 +348,10 @@ def _is_linear(problem: Problem) -> bool:
         num, den = sp.fraction(expr)
         if var in den.free_symbols or expr.has(sp.Abs):
             return False
-        poly = sp.Poly(sp.expand(num), var) if num.free_symbols else None
+        try:
+            poly = sp.Poly(sp.expand(num), var) if num.free_symbols else None
+        except sp.PolynomialError:
+            return False  # 8^n > 1000: not a polynomial at all
         if poly is not None and poly.degree() > 1:
             return False
     return True
@@ -452,10 +456,55 @@ def _consistent(step_set: sp.Set, truth: sp.Set, union: bool) -> bool:
     outside = False if union else _subset(truth, step_set)
     if inside is None or outside is None:
         return True  # undecided: never flag
+    if outside and not inside:
+        # One half of a compound keeps some of the solution's boundary points and drops the others: a
+        # superset with a boundary of its own ("-3/2 <= x <= 19/2" for [-3/2, 15/2]) is a wrong step.
+        own = _boundary(step_set)
+        if own is not None and (bounds := _boundary(truth)) is not None and not own <= bounds:
+            return False
     return inside or outside
 
 
-def verify_inequality_steps(problem: Problem, answer: str):
+def _boundary(s: sp.Set) -> set | None:
+    """The finite boundary points of a set, or None if SymPy cannot list them."""
+    try:
+        b = s.boundary
+    except (NotImplementedError, TypeError, ValueError):
+        return None
+    if not isinstance(b, sp.FiniteSet):
+        return None if b is not sp.S.EmptySet else set()
+    return {sp.nsimplify(p) for p in b if p.is_finite}
+
+
+def _partial_sets(problem: Problem) -> list[sp.Set]:
+    """For a system, the sets a step may describe: one inequality's relation, or several of them together
+    ("x > 2" after solving the first inequality, "2 < x <= 5" at the end)."""
+    var = problem.variable
+    singles = []
+    for lhs, op, rhs in problem.relations:
+        try:
+            singles.append(sp.solveset(_OPS[op](lhs, rhs), var, sp.S.Reals))
+        except (NotImplementedError, ValueError, TypeError):
+            return []
+    out = []
+    for r in range(1, len(singles) + 1):
+        for combo in itertools.combinations(singles, r):
+            s = sp.Intersection(*combo) if len(combo) > 1 else combo[0]
+            if pieces(s) is not None:
+                out.append(s)
+    return out
+
+
+def _same_integers(a: sp.Set, b: sp.Set) -> bool:
+    from backend.app.symbolic.value import integer_runs
+
+    ra, rb = integer_runs(a), integer_runs(b)
+    return ra is not None and ra == rb
+
+
+def verify_inequality_steps(problem: Problem, answer: str, integer: bool = False):
+    """Steps of an inequality (or system). With ``integer``, the question asks about the integers in the
+    solution set, so a step that keeps those integers is valid too: "x > 5, so x >= 6"."""
     from backend.app.verifiers.steps import _SUBSTITUTION, StepReport, verify_arithmetic
 
     report = verify_arithmetic(answer, problem.raw)
@@ -469,6 +518,7 @@ def verify_inequality_steps(problem: Problem, answer: str):
     # step may be one case (a subset) or one half of a compound (a superset), and only a step that is
     # neither is wrong.
     linear = _is_linear(problem)
+    partial = _partial_sets(problem) if problem.groups else []
     checks, verified, failed = list(report.checks), set(report.verified_steps), set(report.failed_steps)
     n_rel, n_checked = report.n_relations, report.n_checked
     previous = None
@@ -480,6 +530,15 @@ def verify_inequality_steps(problem: Problem, answer: str):
             n_checked += 1
             exact = linear and n_ops == len(problem.relations)
             same = compare(pieces(step_set), truth_pieces, decimals_in(text)) == "equal"
+            if problem.groups:
+                # A system: a linear step must describe one inequality or several together; a nonlinear one
+                # may also be a case of, or one half of, any of those.
+                same = same or any(compare(pieces(step_set), pieces(s), decimals_in(text)) == "equal" for s in partial)
+                exact = linear or not partial
+                if not same and not linear:
+                    same = any(_consistent(step_set, s, union=n_ops == 0) for s in partial)
+            if integer and not same:
+                same = any(_same_integers(step_set, s) for s in [truth, *partial])
             if same or (not exact and _consistent(step_set, truth, union=n_ops == 0)):
                 verified.add(idx)
                 previous = text
