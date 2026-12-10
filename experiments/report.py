@@ -211,7 +211,8 @@ def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
         "",
         "[ProcessBench](https://huggingface.co/datasets/Qwen/ProcessBench) (Zheng et al., 2024; Apache-2.0) has 3,400",
         "solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH problems. Experts labelled the",
-        "earliest wrong step of each. It is split by problem: 30% *dev* (961 solutions), used for error analysis, and",
+        "earliest wrong step of each. It is split by problem: 30% *dev* (961 solutions), used for error analysis and,",
+        "since v1.4.0, to train the review model that orders unverified answers, and",
         f"70% *test* ({o['n']:,} solutions, {o['n_problems']:,} problems), scored once per release and frozen. Unlike",
         "HG-Bench, most of these problems are outside the verifiers' scope, so this shows what the guard does on the",
         "real distribution, not on the problems it was built for. Reproduce with `make processbench eval-real`.",
@@ -270,8 +271,7 @@ def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
         "  cannot check (counting arguments, geometry, case analysis, proofs). Those solutions come back `unverified`.",
         f"- **Almost every correct solution goes to review** ({_pct(o['flagged_correct'])}), because the guard can rarely prove a",
         "  competition solution right. In a deployment that is review load, not a wrong approval.",
-        "- **The risk score barely ranks unverified solutions** (AUROC close to 0.5). The text features were learned on",
-        "  synthetic answers and do not transfer; the verdict, not the score, carries the signal here.",
+        *_ranking_lines(runs),
         "- **ProcessBench F1 is low by design.** The metric rewards locating the first error in every solution. Step-level",
         "  judges (PRMs, LLM critics) attempt every step; this system only judges steps it can prove and abstains otherwise.",
         "",
@@ -313,12 +313,32 @@ def processbench_section(runs: list[tuple[str, dict]]) -> list[str]:
     return lines
 
 
+def _ranking_lines(runs: list[tuple[str, dict]]) -> list[str]:
+    run = runs[-1][1]
+    auroc = run["overall"]["auroc"]
+    if auroc is None or auroc < 0.62:
+        return [
+            "- **The risk score barely ranks unverified solutions** (AUROC close to 0.5). The text features were learned on",
+            "  synthetic answers and do not transfer; the verdict, not the score, carries the signal here.",
+        ]
+    before = next(((t, r["overall"]["auroc"]) for t, r in reversed(runs[:-1]) if r["overall"]["auroc"] is not None), None)
+    change = f", from {before[1]:.3f} in v{before[0]}" if before else ""
+    return [
+        f"- **The score orders the answers the verifiers cannot decide** (AUROC {auroc:.3f}{change}). Since v1.4.0 a review",
+        "  model trained on dev solutions places each unverified answer inside the review band by how likely it is to be",
+        "  wrong, so the review queue starts with the likeliest errors. No verdict or action changes. Its signals are",
+        "  plain: long answers, no stated final answer, emphatic or self-correcting language, and little checkable math.",
+    ]
+
+
 RELEASE_CHANGES = {
     "1.1.0": "Scope gate (a problem is claimed only if the verifier models all of its conditions); arithmetic checks "
     "in any problem, with guards for prose, tested hypotheses and lines marked false; factorial, binomial, gcd, lcm, "
     "floor and ceiling notation; unverified never blocked",
     "1.2.0": "Inequality verifier (no ProcessBench dev problem is in its scope); integer division exempt only with "
     "whole-count wording; \"not correct\" read as disowning a line; limits written \"lim x → a of f(x)\"",
+    "1.4.0": "Review model: unverified answers are ordered inside the review band by a model trained on ProcessBench "
+    "dev (no verdict or action changes); reasons follow the side of the average a feature is on; batch view sorts by risk",
     "1.3.0": "Value problems (gcd, remainders, digits, divisors, goals over solutions, function values, extreme values, "
     "plain counting) with step checks; gcd/lcm of any number of integers; LaTeX shorthand (\\frac12, \\log_2 8); "
     "a true identity is no longer read as an equation step",

@@ -34,7 +34,10 @@ class Scorer:
             label=decision.label,
             action=decision.action,
             verdict=analysis.verdict,
-            reasons=reasons_from_analysis(analysis, risk.contributions),
+            # Feature reasons explain a high risk; when the model leans towards "right" there is none to explain.
+            reasons=reasons_from_analysis(
+                analysis, risk.contributions if (risk.model_risk is None or risk.model_risk >= 0.5) else None, risk.standardized
+            ),
             guidance=guidance_for(analysis, decision.action),
             correction=analysis.correction,
             claimed=analysis.claimed,

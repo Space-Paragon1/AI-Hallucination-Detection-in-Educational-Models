@@ -132,6 +132,10 @@ def evaluate(split: str, n_boot: int = 1000) -> dict:
         },
         "problem_kinds": dict(Counter(r["problem_kind"] for r in recs).most_common()),
     }
+    if split == "pb_dev" and model.review is not None:
+        # The review model is fitted on pb_dev, so the AUROC above is in-sample; quote the grouped-CV one.
+        result["review_model_in_sample"] = True
+        result["review_cv"] = {k: model.review.spec["metrics"][k] for k in ("cv_auroc_unverified", "cv_auroc_system_dev", "auroc_system_dev_before")}
     return result
 
 
@@ -146,6 +150,10 @@ def print_summary(res: dict) -> None:
     print(f"{'subset':14}" + "".join(f"{h:>9}" for h in head))
     for name, m in [*res["subsets"].items(), ("ALL", res["overall"])]:
         print(f"{name:14}" + "".join(f"{m[c]:>9}" if c == "n" else f"{_fmt(m[c]):>9}" for c in cols))
+    if res.get("review_model_in_sample"):
+        cv = res["review_cv"]
+        print(f"   note: the review model was trained on this split, so AUROC above is in-sample. Grouped-CV: "
+              f"{cv['auroc_system_dev_before']:.3f} -> {cv['cv_auroc_system_dev']:.3f} (unverified only: {cv['cv_auroc_unverified']:.3f})")
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { scoreBatch } from "../api/client.js";
 import { download, parseBatchInput, toCSV } from "../lib/csv.js";
-import { ACTIONS, VERDICTS, pct, verifiedAnswer } from "../lib/format.js";
+import { ACTIONS, VERDICTS, pct, reviewOrder, verifiedAnswer } from "../lib/format.js";
 
 const SAMPLE = `question,model_answer,student_level
 "Solve 2x + 3 = 11","2x = 8 -> x = 4",Algebra I
@@ -14,6 +14,7 @@ export default function BatchView({ maxItems = 100 }) {
   const [rows, setRows] = useState([]);
   const [errors, setErrors] = useState([]);
   const [progress, setProgress] = useState(null);
+  const [byRisk, setByRisk] = useState(false);
   const fileRef = useRef(null);
   const parsed = parseBatchInput(text);
 
@@ -55,6 +56,7 @@ export default function BatchView({ maxItems = 100 }) {
     correction: result.correction || "",
     reason: result.reasons[0] || "",
   }));
+  const shown = byRisk ? reviewOrder(flat) : flat;
   const counts = rows.reduce((acc, { result }) => ({ ...acc, [result.action]: (acc[result.action] || 0) + 1 }), {});
 
   return (
@@ -102,6 +104,10 @@ export default function BatchView({ maxItems = 100 }) {
                   <span aria-hidden="true">{a.icon}</span> {a.label}: {counts[k] || 0}
                 </span>
               ))}
+              <button type="button" className="btn btn-ghost small" aria-pressed={byRisk} onClick={() => setByRisk((v) => !v)}
+                title="Answers that could not be verified are ranked by how likely they are to be wrong">
+                {byRisk ? "Input order" : "Highest risk first"}
+              </button>
               <button type="button" className="btn btn-ghost small" onClick={() => download("hallucination-guard-batch.csv", toCSV(flat, Object.keys(flat[0])), "text/csv")}>
                 Export CSV
               </button>
@@ -122,7 +128,7 @@ export default function BatchView({ maxItems = 100 }) {
                 </tr>
               </thead>
               <tbody>
-                {flat.map((r) => {
+                {shown.map((r) => {
                   const a = ACTIONS[r.action];
                   return (
                     <tr key={r.id}>

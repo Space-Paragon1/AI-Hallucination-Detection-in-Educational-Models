@@ -52,18 +52,30 @@ def decide(risk: float, student_level: str | None = None) -> Decision:
     return Decision("low_risk", "allow", (medium, high))
 
 
-_FEATURE_REASONS = {
-    "hedge_count": "Uses uncertain language (e.g. \"I think\", \"probably\").",
-    "self_correction": "Contains self-corrections (\"wait\", \"actually\"), a sign of unstable reasoning.",
-    "has_final_marker": "Does not clearly state a final answer.",
-    "final_inconclusive": "The final answer could not be verified symbolically.",
-    "answer_found": "No final answer could be extracted.",
-    "n_steps_log": "Shows little or no work.",
-    "novel_number_frac": "Introduces many numbers that do not follow from the problem.",
+# Why a feature raised the risk, by the side of the model's average the answer is on ("high" or "low").
+# A feature can raise risk from either side depending on the model: in the synthetic-data model few
+# steps mean little work shown; in the review model (real solutions) a long answer is the stronger sign.
+_FEATURE_REASONS: dict[str, dict[str, str]] = {
+    "hedge_count": {"high": "Uses uncertain language (e.g. \"I think\", \"probably\")."},
+    "confident_count": {"high": "Uses emphatic language (\"clearly\", \"definitely\"), which on real solutions goes with more errors."},
+    "self_correction": {"high": "Contains self-corrections (\"wait\", \"actually\"), a sign of unstable reasoning."},
+    "has_final_marker": {"low": "Does not clearly state a final answer."},
+    "final_inconclusive": {"high": "The final answer could not be verified symbolically."},
+    "answer_found": {"low": "No final answer could be extracted."},
+    "n_steps_log": {"low": "Shows little or no work."},
+    "answer_len_log": {"low": "Shows little or no work.", "high": "Is long: on real LLM solutions, long answers are wrong more often."},
+    "relations_checked": {"low": "None of its calculations could be checked."},
+    "relation_count_log": {"low": "Contains little written math to check."},
+    "novel_number_frac": {"high": "Introduces many numbers that do not follow from the problem."},
 }
+# Without standardized values (older callers), each feature is read on the side its text describes.
+_DEFAULT_SIDE = {"has_final_marker": "low", "answer_found": "low", "n_steps_log": "low", "answer_len_log": "low",
+                 "relations_checked": "low", "relation_count_log": "low"}
 
 
-def reasons_from_analysis(analysis: Analysis, contributions: dict[str, float] | None = None) -> list[str]:
+def reasons_from_analysis(
+    analysis: Analysis, contributions: dict[str, float] | None = None, standardized: dict[str, float] | None = None
+) -> list[str]:
     """Human-readable reasons, most important first."""
     reasons: list[str] = []
     final = next((c for c in analysis.checks if c.name == "final_answer"), None)
@@ -85,8 +97,14 @@ def reasons_from_analysis(analysis: Analysis, contributions: dict[str, float] | 
         if contributions:
             top = sorted(contributions.items(), key=lambda kv: kv[1], reverse=True)
             for name, value in top[:3]:
-                if value > 0.25 and name in _FEATURE_REASONS:
-                    reasons.append(_FEATURE_REASONS[name])
+                if value <= 0.25 or name not in _FEATURE_REASONS:
+                    continue
+                if standardized and name in standardized:
+                    side = "high" if standardized[name] > 0 else "low"
+                else:
+                    side = _DEFAULT_SIDE.get(name, "high")
+                if text := _FEATURE_REASONS[name].get(side):
+                    reasons.append(text)
     if not reasons:
         reasons.append("No specific problems were detected.")
     # De-duplicate while preserving order.

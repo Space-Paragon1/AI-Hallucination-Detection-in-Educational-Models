@@ -111,6 +111,9 @@ def main() -> None:
     # in the verifier, not papered over by the model.
     usable = [r for r in records if r not in disputed]
     spec = train(extra=usable, extra_weight=args.weight)
+    from experiments.train_review import attach_review
+
+    spec = attach_review(spec)
     CANDIDATE_PATH.write_text(json.dumps(spec, indent=1) + "\n", encoding="utf-8")
     candidate = RiskModel(spec)
     current = RiskModel.load(MODEL_PATH)

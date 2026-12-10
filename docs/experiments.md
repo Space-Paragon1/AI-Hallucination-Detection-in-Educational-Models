@@ -80,6 +80,9 @@ and `metrics.json` (current code) is reported separately and labelled as not hel
   question, taken mod 1000, are below 300. Several solutions to one problem are never split across dev and test.
 - `--freeze` refuses to overwrite an existing file. Test is reported in aggregate only. Individual test
   solutions are not inspected, so they cannot drive a fix.
+- Since v1.4.0 dev also trains the review model (`python -m experiments.train_review`, run by `make
+  train`). Its dev metrics come from 5×5-fold cross-validation grouped by problem; `eval_processbench
+  --split pb_dev` marks its own AUROC as in-sample and prints the cross-validated one beside it.
 - Metrics: coverage (verdict other than `unverified`), precision of error verdicts, errors and correct
   solutions blocked or flagged at the default thresholds, AUROC of the risk, and the ProcessBench F1
   (harmonic mean of accuracy on wrong solutions, with the first wrong step located exactly, and on correct

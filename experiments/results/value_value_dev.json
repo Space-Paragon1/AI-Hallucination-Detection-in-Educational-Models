@@ -1,6 +1,6 @@
 {
  "split": "value_dev",
- "model_version": "1.3.0+6f465e9e943c",
+ "model_version": "1.4.0+6f465e9e943c",
  "verifier_code_version": "6f465e9e943c",
  "thresholds": {
   "warn": 0.4,

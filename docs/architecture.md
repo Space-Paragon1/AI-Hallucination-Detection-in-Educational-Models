@@ -36,8 +36,8 @@ into a probability, and a policy turns that probability into an action for a giv
 | | `features/text_features.py` | surface signals (hedges, overconfidence, self-correction, length, numbers not in the question), used by the model when evidence is missing |
 | Core | `core/analysis.py` | runs the above, assigns `correct`, `incorrect`, `flawed_reasoning` or `unverified`, builds the feature vector and per-stage timings |
 | | `core/runner.py` | time-boxed execution in a warm `spawn` process pool; on a timeout or crash the workers are killed and the pool is recreated, and the request degrades to `unverified` |
-| | `core/risk_model.py` | loads and evaluates the portable JSON model with NumPy; returns probability and per-feature logit contributions |
-| | `core/scoring.py` | clips the model probability to the verdict's evidence bounds; uses fixed priors if no model is available |
+| | `core/risk_model.py` | loads and evaluates the portable JSON model with NumPy (and its optional `review` section); returns probability, per-feature logit contributions and standardized values |
+| | `core/scoring.py` | clips the model probability to the verdict's evidence bounds; for `unverified` answers the review model's probability `p`, trained on real solutions, sets the position in the review band (`0.50 + 0.09 p`); fixed priors if no model is available |
 | | `policy/decision.py` | per-level thresholds → `allow`, `ask_clarifying_or_verify` or `block_and_verify`; reasons and one-sentence guidance |
 | API | `main.py`, `routers/`, `services/scorer.py` | FastAPI app factory, v1 and legacy routes, request IDs, `Server-Timing`, limits, CORS |
 

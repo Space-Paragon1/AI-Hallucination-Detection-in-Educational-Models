@@ -96,3 +96,21 @@ export function featureValue(key, value) {
   if (key.endsWith("_frac")) return pct(value);
   return String(Math.round(value * 100) / 100);
 }
+
+/** Rows in review order: highest risk first, input order among equal risks. Unverified answers share one
+ * action, and their risk inside the review band ranks them by how likely they are to be wrong. */
+export function reviewOrder(rows) {
+  return rows
+    .map((row, i) => ({ row, i }))
+    .sort((a, b) => b.row.risk - a.row.risk || a.i - b.i)
+    .map(({ row }) => row);
+}
+
+/** How the model probability relates to the risk shown, by risk source. */
+export function modelNote(model) {
+  const [lo, hi] = model.evidence_bounds;
+  if (model.source === "review-model+evidence") {
+    return `probability of an error, estimated on real solutions the verifiers could not decide; it places the answer inside the review band ${pct(lo)}–${pct(hi)} (higher is reviewed first)`;
+  }
+  return `clipped to ${pct(lo)}–${pct(hi)} by the verdict`;
+}

@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { answerRows, featureName, featureValue, pct, verifiedAnswer } from "./format.js";
+import { answerRows, featureName, featureValue, modelNote, pct, reviewOrder, verifiedAnswer } from "./format.js";
 
 describe("format", () => {
+  it("orders rows for review: highest risk first, stable among ties", () => {
+    const rows = [{ id: "a", risk: 0.5 }, { id: "b", risk: 0.95 }, { id: "c", risk: 0.58 }, { id: "d", risk: 0.5 }, { id: "e", risk: 0.02 }];
+    expect(reviewOrder(rows).map((r) => r.id)).toEqual(["b", "c", "a", "d", "e"]);
+    expect(rows.map((r) => r.id)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+  it("explains the model probability by source", () => {
+    expect(modelNote({ source: "model+evidence", evidence_bounds: [0.9, 1] })).toBe("clipped to 90%–100% by the verdict");
+    expect(modelNote({ source: "review-model+evidence", evidence_bounds: [0.5, 0.59] })).toContain("review band 50%–59%");
+  });
   it("formats percentages", () => {
     expect(pct(0.123)).toBe("12%");
     expect(pct(0.123, 1)).toBe("12.3%");

@@ -48,7 +48,7 @@ featurize: ## Run verification over every split (cached by verifier code hash)
 baseline: ## Rebuild the v0.2 baseline from git history and score the held-out splits
 	$(PY) -m experiments.baselines.legacy_v02
 
-train: featurize ## Train + calibrate the risk model -> backend/models/risk_model.json
+train: featurize processbench ## Train + calibrate the risk model and its review section -> backend/models/risk_model.json
 	$(PY) -m experiments.train
 
 evaluate: ## Evaluate all systems on test / test_ood / challenge -> experiments/results/metrics.json

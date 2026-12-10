@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.3.0*
+*Technical report, v1.4.0*
 
 ## Abstract
 
@@ -18,7 +18,8 @@ tutor answers that include out-of-scope problems, recall is 81.8% with no correc
 miss is an out-of-scope problem routed to human review. On 2,439 held-out real LLM solutions to competition
 problems (ProcessBench), the scope is the limit: the guard decides 9.4% of solutions and blocks 9.4% of
 wrong ones; 87.2% of its error verdicts are right, 2.6% of correct solutions are blocked, and one wrong
-solution in 2,439 is labelled correct (a right final number after a wrong step).
+solution in 2,439 is labelled correct (a right final number after a wrong step). A second small model,
+trained on real solutions, orders the answers it cannot decide for review (AUROC 0.57 → 0.76).
 
 ## 1. Problem
 
@@ -269,15 +270,46 @@ blocked and 98.4% of wrong answers are. The misses are wrong arithmetic inside "
 the arithmetic check skips because on real solutions such lines are often trials. Like the inequality set,
 this is a specification test; the real-world effect is the ProcessBench result in §6.
 
-## 9. Limitations and next steps
+## 9. Ordering what cannot be verified
+
+On real solutions nine answers in ten come back `unverified`, and their risk is held in [0.50, 0.59]:
+review, never allow or block (§2.2). The position inside that band is still useful, because it can order
+the review queue. Up to v1.3.0 it was the synthetic-data model's probability, clipped, and on ProcessBench
+dev that put 614 of the 855 unverified solutions at the same value (0.59). Among them it ranked errors no
+better than chance (AUROC 0.49).
+
+v1.4.0 fits a second logistic regression on those 855 dev solutions (same 21 features, C = 0.3) and sets
+the risk to `0.50 + 0.09 p`, with `p` its Platt-calibrated probability of an error. Because only the
+position in the band changes, no verdict and no action can change, which the frozen test run confirms
+(identical verdict counts). Every dev number comes from 5×5-fold cross-validation grouped by problem:
+AUROC among unverified solutions 0.76, and 0.64 (GSM8K) to 0.83 (Omni-MATH) within each source, so the
+model does not merely separate easy competitions from hard ones; calibration error 0.05. On the held-out
+test split the system's AUROC rose from 0.573 to 0.757 [0.736, 0.778], below the cross-validated 0.80, as
+expected from a model chosen on dev.
+
+The signals are plain and readable from the coefficients: long answers are wrong more often (the largest
+weight), as are answers without a stated final answer, with emphatic words ("clearly") or with
+self-corrections ("wait"), while more written and checked equations go with fewer errors. Reasons shown
+to the reviewer use the side of the average a feature is on, so a long answer is never described as
+"little or no work", and none are shown when the model leans towards "right". These signals were
+learned from competition solutions written by open models; on a tutor's answers they may rank
+differently, and they should be checked on the deployment's own labels (Phase 12) before anyone relies on
+the order.
+
+A second question was whether a `correct` verdict should be trusted less when few of its steps were
+checked. On dev, 3 of 25 `correct` verdicts are wrong (12%, 95% CI 4–30%), and the share of checked
+steps (0.00, 0.27 and 0.86 for the three) does not separate them from the 22 right ones. Every value in
+that interval would still allow the answer at every student level, so the policy is unchanged; deciding
+it needs labelled tutor answers.
+
+## 10. Limitations and next steps
 
 - **Coverage of real solutions.** On ProcessBench the verifiers decide 9.4% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step
   (an LLM that translates, never judges) rather than more patterns.
 - **A right number after a wrong step.** For value problems a `correct` verdict means the final number is
-  exact and no step was found wrong, not that every step was checked. The share of steps verified is a
-  model feature, but the model was trained on synthetic data where this case is rare; recalibrating it on
-  real solutions is the next phase.
+  exact and no step was found wrong, not that every step was checked. On dev no feature separates the
+  three such cases from the right answers (§9); this needs labelled tutor answers.
 - **Synthetic evaluation.** The benchmark's error model was written by the same developers as the
   verifiers. Production tutor errors include misreadings, unit mistakes and word-problem reasoning,
   none of which HG-Bench contains. The most valuable next step is a teacher-labelled sample of real

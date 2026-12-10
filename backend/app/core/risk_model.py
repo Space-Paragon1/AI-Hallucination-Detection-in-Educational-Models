@@ -13,8 +13,12 @@ The JSON layout (written by ``experiments/train.py``)::
       "version": "...", "created_at": "...", "training": {...}, "metrics": {...},
       "features": ["final_fail", ...],
       "mean": [...], "scale": [...], "coef": [...], "intercept": 0.0,
-      "calibration": {"x": [...], "y": [...]}
+      "calibration": {"x": [...], "y": [...]},
+      "review": {...}            # optional, same layout (written by ``experiments/train_review.py``)
     }
+
+The optional ``review`` section is a second model of the same kind, trained on real LLM solutions the
+verifiers leave unverified. It only orders those answers inside their review band (see ``scoring``).
 """
 
 from __future__ import annotations
@@ -22,7 +26,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +41,7 @@ class Prediction:
     probability: float
     raw_probability: float
     contributions: dict[str, float]  # per-feature contribution to the logit
+    standardized: dict[str, float] = field(default_factory=dict)  # (value - mean) / scale: above or below average
 
 
 class RiskModel:
@@ -57,6 +62,8 @@ class RiskModel:
             raise ValueError("model arrays do not match the feature list")
         if np.any(self.scale <= 0):
             raise ValueError("model scale must be positive")
+        review = spec.get("review")
+        self.review: RiskModel | None = RiskModel({**review, "format": FORMAT, "version": self.version}) if review else None
 
     @property
     def version(self) -> str:
@@ -71,6 +78,7 @@ class RiskModel:
             "n_features": len(self.features),
             "training": self.spec.get("training", {}),
             "metrics": self.spec.get("metrics", {}),
+            "review": {k: self.spec["review"].get(k) for k in ("training", "metrics")} if self.review else None,
         }
 
     @classmethod
@@ -94,4 +102,5 @@ class RiskModel:
         raw = 1.0 / (1.0 + math.exp(-max(min(logit, 50.0), -50.0)))
         prob = float(np.interp(raw, self.cal_x, self.cal_y)) if len(self.cal_x) >= 2 else raw
         contributions = {name: float(t) for name, t in zip(self.features, terms, strict=True)}
-        return Prediction(probability=min(max(prob, 0.0), 1.0), raw_probability=raw, contributions=contributions)
+        standardized = {name: float(v) for name, v in zip(self.features, x, strict=True)}
+        return Prediction(min(max(prob, 0.0), 1.0), raw, contributions, standardized)

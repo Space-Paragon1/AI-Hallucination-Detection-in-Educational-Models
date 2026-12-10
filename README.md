@@ -50,13 +50,14 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | **v1.3.0** |
-|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | **87.2%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | **2.6%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | **1²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | **v1.4.0** |
+|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | **87.2%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | **2.6%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | **1²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
 ² Of 57 solutions labelled `correct`. ProcessBench counts a solution as wrong if any step is wrong, even
@@ -66,7 +67,9 @@ not inspected, so this cause is the likely one, not a confirmed one.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
-is right 87% of the time. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
+is right 87% of the time. Since v1.4.0 the review queue is ordered: a small model trained on real
+solutions ranks unverified answers by how likely they are to be wrong (long answers, no stated final
+answer, emphatic or self-correcting language), without changing any verdict or action. See [docs/results.md](docs/results.md#real-llm-solutions-processbench-held-out).
 
 ### Inequalities
 
@@ -244,8 +247,10 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
   step checks only test that each relation holds at *some* solution, so a step that silently drops a root
   (`y = √36 = 6`) before a right answer passes. On ProcessBench test this let one wrong solution through as
   `correct` in v1.3.0.
-- **Risk score off-distribution**: the model was trained on synthetic answers. On real solutions it
-  barely ranks unverified answers (AUROC 0.56), so the verdict, not the score, carries the signal there.
+- **Risk score on real answers**: unverified answers are ranked by a model trained on ProcessBench
+  (AUROC 0.76 on its held-out split), i.e. on competition solutions by open LLMs. Its signals (length,
+  tone, a stated final answer) may rank tutor answers differently; check the order on your own data
+  before relying on it. The score only orders review; it never allows or blocks an unverified answer.
 - **Evaluation data**: HG-Bench is generated and ProcessBench is competition math, not tutoring. The
   next step is teacher-labelled answers from the tutor model actually deployed. The feedback endpoint and
   `make retrain` exist for that.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ACTIONS, STEP_STATUS, VERDICTS, answerRows, featureName, featureValue, pct } from "../lib/format.js";
+import { ACTIONS, STEP_STATUS, VERDICTS, answerRows, featureName, featureValue, modelNote, pct } from "../lib/format.js";
 import Feedback from "./Feedback.jsx";
 import RiskMeter from "./RiskMeter.jsx";
 
@@ -137,8 +137,7 @@ function Details({ result }) {
         </dd>
         <dt>Model probability</dt>
         <dd>
-          {pct(result.model.model_risk, 1)} (clipped to {pct(result.model.evidence_bounds[0])}–{pct(result.model.evidence_bounds[1])} by the
-          verdict)
+          {pct(result.model.model_risk, 1)} ({modelNote(result.model)})
         </dd>
         <dt>Latency</dt>
         <dd>{result.latency_ms.toFixed(1)} ms</dd>

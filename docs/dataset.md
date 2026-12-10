@@ -138,5 +138,7 @@ and Omni-MATH problems, written by several open models, each labelled by experts
 earliest wrong step (or none). `experiments/external/processbench.py` converts them to the HG-Bench record
 format: the solution's steps are joined with blank lines; a solution counts as hallucinated if it has a wrong
 step; `first_error_step` keeps the gold index. Splits are by problem: about 30% *dev* (961 solutions, used for
-error analysis) and 70% *test* (2,439 solutions, scored once per release, aggregate only). Neither split is
-used for training. See [experiments.md](experiments.md#real-llm-solutions-processbench).
+error analysis) and 70% *test* (2,439 solutions, scored once per release, aggregate only). Test is never used
+for training. Since v1.4.0 dev also trains the review model, which orders unverified answers (the 855 dev
+solutions the verifiers leave unverified); dev AUROC is therefore in-sample, and the cross-validated value
+(grouped by problem) is quoted instead. See [experiments.md](experiments.md#real-llm-solutions-processbench).

@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–9 are done (latest release v1.3.0). Phases 10–11 are next and free; 12–14 need
+**Status:** Phases 0–10 are done (latest release v1.4.0). Phase 11 is next and free; 12–14 need
 money or people; 15–17 are later. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
@@ -18,7 +18,7 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
 | 7 | Real LLM solutions (ProcessBench) | done (release v1.1.0) |
 | 8 | Inequalities | done (release v1.2.0; two follow-up fixes in v1.3.0) |
 | 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
-| 10 | Risk score recalibrated on real solutions | next (free) |
+| 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
 | 11 | More problem types: trig equations, systems of inequalities, integer conditions | next (free) |
 | 12 | Teacher-labelled real tutor answers | needs people |
 | 13 | Word problems via LLM formalization | needs paid API |
@@ -192,13 +192,23 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
       `correct`** (0 before). Dev shows how this happens: a step that drops a root (`y = √36 = 6`) before a
       right final number. The step check only asks that a relation hold at *some* solution, so it passes
 
-## Phase 10: Risk score recalibrated on real solutions (next, free)
+## Phase 10: Risk score recalibrated on real solutions (done, released as v1.4.0)
 
-- [ ] Train or recalibrate the risk model on ProcessBench dev, so the score ranks answers the verifiers
-      cannot decide (AUROC is 0.57 on real solutions today)
-- [ ] A verified final answer whose steps were barely checked should not be allowed outright: on real
-      solutions a right final number can follow a wrong step (Phase 9's one wrong `correct`). Calibrate
-      on dev how much the share of checked steps should lower confidence in a `correct` verdict
+- [x] A review model, trained on the 855 ProcessBench dev solutions the verifiers leave unverified (logistic
+      regression on the existing features, Platt-calibrated on out-of-fold predictions grouped by problem),
+      places each unverified answer inside the review band [0.50, 0.59] by how likely it is to be wrong.
+      Nothing but a proof allows or blocks, so no verdict or action changes; the review queue gets an order.
+      Grouped-CV on dev: AUROC among unverified 0.49 → 0.76 (0.64–0.83 within each source, so it is not
+      only telling easy competitions from hard ones). Held-out test: system AUROC 0.573 → **0.757**
+      [0.736, 0.778], every verdict count unchanged
+- [x] Reasons follow the side of the average a feature is on, so a long answer is not described as
+      "shows little or no work"; feature reasons are shown only when the model leans towards "wrong".
+      The batch view sorts by risk ("highest risk first")
+- [x] Should a `correct` verdict with few checked steps be trusted less? Measured on dev: 3 of 25 `correct`
+      verdicts are wrong (12%, 95% CI 4–30%), and neither the share of checked steps (0.00, 0.27, 0.86 for
+      the three) nor any other feature separates them. Any calibrated value in that range keeps the action
+      at "allow" for every student level, so the policy is unchanged. Deciding this needs labelled tutor
+      answers (Phase 12), not 25 competition solutions
 
 ## Phase 11: More problem types (next, free)
 

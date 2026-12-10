@@ -125,3 +125,70 @@ def test_unverified_answers_are_never_auto_allowed():
         risk = score(analysis, m).risk
         for level in [*STUDENT_LEVELS, None]:
             assert decide(risk, level).action != "allow"
+
+
+# --- Review section: orders unverified answers inside their band ---------------------------------
+
+
+def _review(coef_len: float = 1.0) -> dict:
+    return {
+        "features": ["answer_len_log", "has_final_marker"],
+        "mean": [5.0, 0.5],
+        "scale": [1.0, 0.5],
+        "coef": [coef_len, -0.5],
+        "intercept": 0.5,
+        "calibration": {"x": [0.0, 1.0], "y": [0.0, 1.0]},
+    }
+
+
+def test_review_section_orders_unverified_answers_inside_the_band():
+    model = RiskModel(_spec(review=_review()))
+    assert model.review is not None and model.review.version == "test"
+    lo, hi = EVIDENCE_BOUNDS["unverified"]
+    short = score_parts("unverified", {"answer_len_log": 3.0, "has_final_marker": 1.0}, model)
+    long = score_parts("unverified", {"answer_len_log": 8.0, "has_final_marker": 0.0}, model)
+    assert lo <= short.risk < long.risk <= hi
+    assert short.source == long.source == "review-model+evidence"
+    assert long.risk == pytest.approx(lo + (hi - lo) * long.model_risk, abs=1e-4)
+    # Verified answers are scored by the risk model, not the review section.
+    assert score_parts("incorrect", {"final_fail": 1.0}, model).source == "model+evidence"
+    # Without a review section, unverified answers are clipped into the band as before.
+    plain = score_parts("unverified", {"answer_len_log": 8.0}, RiskModel(_spec()))
+    assert plain.source == "model+evidence" and lo <= plain.risk <= hi
+
+
+def test_review_section_never_changes_the_action():
+    model = RiskModel(_spec(review=_review(coef_len=50.0)))
+    for length in (0.0, 5.0, 20.0):
+        risk = score_parts("unverified", {"answer_len_log": length}, model).risk
+        for level in [*STUDENT_LEVELS, None]:
+            assert decide(risk, level).action == "ask_clarifying_or_verify"
+
+
+def test_shipped_review_section_is_trained_on_real_solutions():
+    model = RiskModel.load(get_settings().model_path)
+    assert model.review is not None
+    assert "ProcessBench dev" in model.review.spec["training"]["data"]
+    assert model.review.spec["metrics"]["cv_auroc_unverified"] > 0.6
+
+
+def test_feature_reasons_follow_the_side_of_the_average():
+    analysis = analyze("A shirt costs $40 and is 25% off. What is the sale price?", "The sale price is $30.")
+    assert analysis.verdict == "unverified"
+    long = reasons_from_analysis(analysis, {"answer_len_log": 1.0}, {"answer_len_log": 2.0})
+    short = reasons_from_analysis(analysis, {"answer_len_log": 1.0}, {"answer_len_log": -2.0})
+    assert any("long" in r for r in long) and not any("little or no work" in r for r in long)
+    assert any("little or no work" in r for r in short)
+    # Older callers without standardized values read each feature on the side its text describes.
+    assert any("little or no work" in r for r in reasons_from_analysis(analysis, {"n_steps_log": 1.0}))
+
+
+def test_attach_review_carries_the_section_over_without_processbench(tmp_path, monkeypatch):
+    from experiments import train_review
+
+    current = tmp_path / "risk_model.json"
+    current.write_text(json.dumps(_spec(review={**_review(), "training": {"data": "ProcessBench dev"}, "metrics": {}})))
+    monkeypatch.setattr(train_review, "available", lambda: False)
+    spec = train_review.attach_review(_spec(), current)
+    assert spec["review"]["coef"] == _review()["coef"]
+    assert "carried over" in spec["review"]["training"]["note"]

@@ -13,6 +13,8 @@ Pipeline
    the only candidate that is exactly portable to JSON and explainable per feature, and the
    comparison table shows what, if anything, that choice costs.
 4. Isotonic calibration is fitted on ``dev`` (original + masked), never on training data.
+5. The ``review`` section, which orders unverified answers, is trained on real solutions by
+   ``experiments/train_review.py`` and attached (carried over if ProcessBench is not downloaded).
 
 Run: ``python -m experiments.train``
 """
@@ -200,6 +202,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=MODEL_PATH)
     args = parser.parse_args()
     spec = train(C=args.C)
+    from experiments.train_review import attach_review
+
+    spec = attach_review(spec)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(spec, indent=1) + "\n", encoding="utf-8")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -209,6 +214,13 @@ def main() -> None:
     for name, m in spec["metrics"]["candidates"].items():
         print(f"{name:22s} {m['dev'].get('auroc', float('nan')):10.4f} {m['dev'].get('brier', float('nan')):10.4f} {m['dev_masked'].get('auroc', float('nan')):13.4f}")
     print("exported logistic regression, calibrated:", spec["metrics"]["dev_calibrated"], "masked:", spec["metrics"]["dev_masked_calibrated"])
+    if "review" in spec:
+        m = spec["review"]["metrics"]
+        print(f"review model: grouped-CV AUROC among unverified ProcessBench dev solutions {m['cv_auroc_unverified']:.3f}; "
+              f"system AUROC on dev {m['auroc_system_dev_before']:.3f} -> {m['cv_auroc_system_dev']:.3f}"
+              + (" (carried over)" if "note" in spec["review"]["training"] else ""))
+    else:
+        print("no review model: run `make processbench` to train one")
     print(f"model -> {args.out.relative_to(REPO)}")
     print("coefficients:")
     for name, c in sorted(zip(spec["features"], spec["coef"], strict=True), key=lambda t: -abs(t[1])):
