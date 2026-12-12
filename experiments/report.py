@@ -339,6 +339,9 @@ RELEASE_CHANGES = {
     "whole-count wording; \"not correct\" read as disowning a line; limits written \"lim x → a of f(x)\"",
     "1.4.0": "Review model: unverified answers are ordered inside the review band by a model trained on ProcessBench "
     "dev (no verdict or action changes); reasons follow the side of the average a feature is on; batch view sorts by risk",
+    "1.6.0": "Class report for teachers (POST /v1/report and a dashboard tab): topics, kinds of mistake, students, "
+    "assignments and a review queue; kinds of mistake on every score; a general solution written \"…, k an integer\" "
+    "is read",
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",

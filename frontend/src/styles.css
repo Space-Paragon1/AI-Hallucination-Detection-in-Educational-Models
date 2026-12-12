@@ -790,3 +790,227 @@ th {
   float: right;
   margin-top: 0.5rem;
 }
+
+/* ---- class report ------------------------------------------------------
+   Charts follow one-series rules: a single hue (the accent, validated >= 3:1 on both surfaces),
+   bars <= 24px with a 4px rounded data end and a square baseline, hairline axis, one value per bar,
+   details in a tooltip on hover and focus, and a table view for every chart. */
+:root {
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --grid: #303030;
+    --axis: #474747;
+  }
+}
+.report-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 0.75rem;
+}
+.report-body.is-stale {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: 2fr repeat(4, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .tile-hero {
+    grid-column: 1 / -1;
+  }
+}
+.tile {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.tile-label {
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.tile-value {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.hero-value {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1.05;
+}
+.viz-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+@media (max-width: 1000px) {
+  .viz-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.viz-grid .card {
+  margin-bottom: 1rem;
+}
+.viz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.viz-head h3 {
+  margin: 0;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+}
+.segmented .btn {
+  border: none;
+}
+.segmented .btn[aria-pressed="true"] {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bar-row {
+  position: relative;
+}
+.bar-hit {
+  display: grid;
+  grid-template-columns: minmax(8rem, 40%) 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.2rem 0.25rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.bar-hit {
+  cursor: pointer;
+}
+.bar-hit:hover,
+.bar-hit:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+.bar-hit:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.bar-hit.is-selected .bar-label {
+  font-weight: 600;
+}
+.bar-label {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.bar-track {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-left: 1px solid var(--axis);
+  min-height: 1.5rem;
+}
+.bar {
+  display: block;
+  height: 12px;
+  background: var(--accent);
+  border-radius: 0 4px 4px 0;
+}
+.bar-hit:hover .bar,
+.bar-hit:focus-visible .bar,
+.bar-hit.is-selected .bar {
+  filter: brightness(1.12);
+}
+.bar-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bar-tip {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  left: 40%;
+  top: 100%;
+  min-width: 12rem;
+  max-width: 20rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgb(16 24 40 / 14%);
+  font-size: 0.8rem;
+  flex-direction: column;
+  gap: 0.1rem;
+  pointer-events: none;
+}
+.bar-row:hover .bar-tip,
+.bar-row:focus-within .bar-tip {
+  display: flex;
+}
+.bar-tip-name {
+  color: var(--text-2);
+}
+.bar-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.cat-examples {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.cat-examples li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+}
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  .link {
+    color: #6aabf1;
+  }
+}

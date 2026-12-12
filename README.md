@@ -14,6 +14,12 @@ intermediate step*, and returns:
 
 ![Result view: an invalid derivative step is caught even though the final answer is right](docs/assets/ui-result.png)
 
+For teachers, a **class report** turns a class's tutor answers into what to act on: which topics the
+tutor gets wrong, which kinds of mistake it makes (missing solutions, a sign not reversed, a wrong
+endpoint, an invalid step…), per student and per assignment, and the unverified answers to review first.
+
+![Class report: kinds of mistake and mistakes by topic across a class](docs/assets/ui-class-report.png)
+
 ## Results
 
 Evaluated on **HG-Bench**, a benchmark built for this project with problem-disjoint splits and an
@@ -50,21 +56,22 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | **v1.5.0** |
-|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | **v1.6.0** |
+|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0, v1.6.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
-is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all).
+is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all). v1.6.0 (the class report) gives the
+same aggregate on every frozen test split.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -156,9 +163,15 @@ curl -s localhost:8000/v1/score -H 'Content-Type: application/json' -d '{
 |---|---|
 | `POST /v1/score` | Score one answer |
 | `POST /v1/score/batch` | Score up to 100 answers in parallel |
+| `POST /v1/report` | Class report: score up to 500 answers (with optional `student` and `group`) and aggregate them by topic, kind of mistake, student and group, with a review queue. Nothing is stored |
 | `POST /v1/feedback` | Record a teacher's correctness label (used by `make retrain`) |
-| `GET /v1/meta` | Student levels, thresholds, limits, model metadata |
+| `GET /v1/meta` | Student levels, thresholds, limits, kinds of mistake, model metadata |
 | `GET /health` | Liveness and model status |
+
+Every score response also lists `categories`: the kinds of mistake its checks found, most specific
+first (`sign_reversal`, `endpoint`, `missing_solution`, `extra_solution`, `units`, `calculus_rule`,
+`missing_constant`, `arithmetic`, `invalid_step`, `wrong_answer`). They name what the verifiers found and
+never change a verdict.
 
 The v0.2 routes `POST /score` and `POST /feedback` still work and return a superset of the old response.
 
@@ -249,7 +262,7 @@ data/conditions/    systems and integer-conditions evaluation set (generated; de
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
 experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the generated sets
-frontend/           React + Vite reviewer console (single + batch, history, feedback)
+frontend/           React + Vite reviewer console (single, batch, class report, history, feedback)
 docs/               results, architecture, datasheet, model card, technical report
 tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
 ```

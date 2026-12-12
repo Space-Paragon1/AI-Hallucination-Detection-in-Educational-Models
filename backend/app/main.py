@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app import __version__
+from backend.app.core.categories import CATEGORIES
 from backend.app.core.config import get_settings
 from backend.app.core.risk_model import RiskModel
 from backend.app.core.runner import AnalysisRunner
@@ -18,6 +19,7 @@ from backend.app.core.schemas import MetaResponse, ThresholdsOut
 from backend.app.core.scoring import EVIDENCE_BOUNDS
 from backend.app.policy.decision import STUDENT_LEVELS, thresholds_for
 from backend.app.routers.feedback import router as feedback_router
+from backend.app.routers.report import router as report_router
 from backend.app.routers.score import router as score_router
 from backend.app.services.scorer import Scorer
 
@@ -101,6 +103,7 @@ def create_app() -> FastAPI:
 
     app.include_router(score_router)
     app.include_router(feedback_router)
+    app.include_router(report_router)
 
     @app.get("/health", tags=["ops"])
     def health(request: Request) -> dict:
@@ -129,11 +132,13 @@ def create_app() -> FastAPI:
                 for m, h in [thresholds_for(level)]
             },
             problem_kinds=PROBLEM_KINDS,
+            categories={c.code: {"label": c.label, "explanation": c.explanation} for c in CATEGORIES.values()},
             evidence_bounds=EVIDENCE_BOUNDS,
             limits={
                 "max_question_chars": settings.max_question_chars,
                 "max_answer_chars": settings.max_answer_chars,
                 "max_batch_items": settings.max_batch_items,
+                "max_report_items": settings.max_report_items,
                 "verify_timeout_s": settings.verify_timeout_s,
                 "verify_mode": settings.verify_mode,
             },

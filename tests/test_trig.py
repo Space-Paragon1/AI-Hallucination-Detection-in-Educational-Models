@@ -119,6 +119,7 @@ def test_out_of_scope_is_not_claimed():
         ("Find the general solution of 2cos(x) + 1 = 0.", "cos x = -1/2, so x = 2pi/3 + 2kpi or x = 4pi/3 + 2kpi, k ∈ Z.", "correct"),
         ("Find the general solution of 2cos(x) + 1 = 0.", "cos x = -1/2, so x = ±2pi/3 + 2kpi, where k is an integer.", "correct"),
         ("Find the general solution of 2cos(x) + 1 = 0.", "cos x = -1/2, so x = 2pi/3 + kpi.", "incorrect"),
+        ("Find the general solution of 2cos(x) + 1 = 0.", "x = 2pi/3 + 2kpi or x = 4pi/3 + 2kpi, k an integer.", "correct"),
         ("Find the general solution of 2cos(x) + 1 = 0.", "cos x = -1/2, so x = 2pi/3 + 2kpi.", "incorrect"),
         ("Find the general solution of 2cos(x) + 1 = 0.", "x = 2pi/3 or x = 4pi/3", "incorrect"),
         ("Solve sin(x) = 1/2.", "x = (-1)^n pi/6 + n pi, n ∈ Z", "correct"),

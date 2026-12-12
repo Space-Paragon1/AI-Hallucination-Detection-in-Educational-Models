@@ -6,6 +6,7 @@ import time
 from collections import Counter
 
 from backend.app.core.analysis import Analysis
+from backend.app.core.categories import categorize
 from backend.app.core.risk_model import RiskModel
 from backend.app.core.runner import AnalysisRunner
 from backend.app.core.schemas import (
@@ -43,6 +44,7 @@ class Scorer:
             claimed=analysis.claimed,
             problem=ProblemOut(kind=analysis.problem_kind, domain=analysis.domain, summary=analysis.problem_summary),
             checks=[CheckOut(**c.to_dict()) for c in analysis.checks],
+            categories=categorize(analysis.checks),
             steps=[StepOut(**s.to_dict()) for s in analysis.steps],
             thresholds=ThresholdsOut(medium=decision.thresholds[0], high=decision.thresholds[1]),
             model=ModelOut(

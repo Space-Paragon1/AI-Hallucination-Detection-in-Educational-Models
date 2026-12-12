@@ -1,7 +1,7 @@
 {
  "split": "trig_test",
- "model_version": "1.5.0+263f8b62b80d",
- "verifier_code_version": "263f8b62b80d",
+ "model_version": "1.6.0+63a18bb079a1",
+ "verifier_code_version": "63a18bb079a1",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

@@ -57,6 +57,23 @@ export function scoreBatch(items, signal) {
   });
 }
 
+export function classReport(items, signal) {
+  return request("/v1/report", {
+    method: "POST",
+    signal,
+    body: {
+      items: items.map((it) => ({
+        id: it.id ?? null,
+        question: it.question,
+        model_answer: it.model_answer,
+        student_level: it.student_level || null,
+        student: it.student || null,
+        group: it.group || null,
+      })),
+    },
+  });
+}
+
 export function sendFeedback({ question, modelAnswer, studentLevel, hallucinated, notes, riskShown }) {
   return request("/v1/feedback", {
     method: "POST",

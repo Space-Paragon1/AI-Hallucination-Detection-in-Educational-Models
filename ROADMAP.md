@@ -3,8 +3,8 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–11 are done (latest release v1.5.0). Every free phase is finished: 12–14 need
-money or people; 15–17 are later. Results are in [docs/results.md](docs/results.md).
+**Status:** Phases 0–11 and 16 are done (latest release v1.6.0). 12–14 need money or people; 15 and
+17 are later. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
 |---|---|---|
@@ -24,7 +24,7 @@ money or people; 15–17 are later. Results are in [docs/results.md](docs/result
 | 13 | Word problems via LLM formalization | needs paid API |
 | 14 | LLM-as-judge baseline and hybrid | needs paid API |
 | 15 | Matrices and proofs | later |
-| 16 | Teacher dashboard | later |
+| 16 | Teacher dashboard | done (release v1.6.0) |
 | 17 | Streaming verification | later |
 
 ## Audit of v0.2: what was actually wrong
@@ -248,9 +248,17 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
 
 ## Phase 15: Matrices and proofs (later)
 
-## Phase 16: Teacher dashboard (later)
+## Phase 16: Teacher dashboard (done, release v1.6.0)
 
-- [ ] Aggregate error-type analytics across a class
+- [x] Aggregate error-type analytics across a class: `POST /v1/report` scores a class's answers (with
+      optional student and assignment labels, never stored) and returns topics, kinds of mistake with
+      examples, per-student and per-assignment counts, and a review queue; the "Class report" tab shows
+      them with stat tiles, ranked bar charts (each with a table view) and CSV/JSON export
+- [x] Kinds of mistake (`categories` on every score response): named from the checks, never changing a
+      verdict; on the generated dev sets every generator error type maps to the expected kind (a reversed
+      sign, an endpoint, a missing root, a quadrant, an out-of-range angle, degrees for radians, a
+      differentiation step), and the rest to "wrong final answer" or "invalid step"
+- [x] Found while building it: a general solution written "…, k an integer" (no parentheses) was not read
 
 ## Phase 17: Streaming verification (later)
 

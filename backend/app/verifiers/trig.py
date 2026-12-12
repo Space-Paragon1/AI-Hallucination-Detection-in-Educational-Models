@@ -54,7 +54,8 @@ _INTEGER_NOTE = re.compile(
 )
 _ANY_INTEGER = re.compile(
     r"[,;]?\s*\(?\s*(?:where|for)\s+(?:any|all|every|each|some)?\s*integers?\s+[knm]\s*\)?"
-    r"|[,;]?\s*\(\s*(?:with\s+|where\s+|for\s+)?[knm]\s+(?:an?\s+|any\s+)?integers?\s*\)",
+    r"|[,;]?\s*\(\s*(?:with\s+|where\s+|for\s+)?[knm]\s+(?:an?\s+|any\s+)?integers?\s*\)"
+    r"|[,;]\s*(?:with\s+|where\s+|for\s+)?[knm]\s+(?:an?\s+|any\s+)integers?\b",
     re.I,
 )
 _LEFTOVER_MATH = re.compile(r"[-+(]*(?:\d+(?:\.\d+)?|\d*[knm]?pi)(?:/\d+)?[°)]*[,.]?|.*=.*")

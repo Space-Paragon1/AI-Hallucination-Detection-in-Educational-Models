@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getHealth, getMeta, scoreAnswer } from "./api/client.js";
 import AnswerForm from "./components/AnswerForm.jsx";
 import BatchView from "./components/BatchView.jsx";
+import ClassReport from "./components/ClassReport.jsx";
 import HistoryPanel from "./components/HistoryPanel.jsx";
 import ResultView from "./components/ResultView.jsx";
 import { download, toCSV } from "./lib/csv.js";
@@ -105,6 +106,16 @@ export default function App() {
     setError(null);
   };
 
+  const openFromReport = (item, result) => {
+    select({
+      id: result.request_id ? `${result.request_id}-${item.id}` : `report-${item.id}`,
+      time: new Date().toISOString(),
+      input: { question: item.question, modelAnswer: item.model_answer, studentLevel: item.student_level || "" },
+      result,
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const levels = meta?.student_levels || FALLBACK_LEVELS;
 
   return (
@@ -152,6 +163,7 @@ export default function App() {
             {[
               ["single", "Check one answer"],
               ["batch", "Batch"],
+              ["report", "Class report"],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -179,6 +191,9 @@ export default function App() {
           </div>
           <div id="panel-batch" role="tabpanel" aria-labelledby="tab-batch" hidden={tab !== "batch"}>
             {tab === "batch" && <BatchView maxItems={meta?.limits?.max_batch_items || 100} />}
+          </div>
+          <div id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden={tab !== "report"}>
+            {tab === "report" && <ClassReport history={history} maxItems={meta?.limits?.max_report_items || 500} onOpen={openFromReport} />}
           </div>
         </main>
       </div>

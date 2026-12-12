@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.5.0*
+*Technical report, v1.6.0*
 
 ## Abstract
 
@@ -345,7 +345,24 @@ steps (0.00, 0.27 and 0.86 for the three) does not separate them from the 22 rig
 that interval would still allow the answer at every student level, so the policy is unchanged; deciding
 it needs labelled tutor answers.
 
-## 11. Limitations and next steps
+## 11. A class report for teachers
+
+A verdict per answer helps a student; a teacher needs the pattern. `POST /v1/report` scores a class's
+answers and aggregates them: by teaching topic, by kind of mistake, by student and by assignment, with a
+queue of the unverified answers most likely to be wrong. The kinds of mistake are named from the checks
+the verifiers already produce (their messages are fixed templates): the wrong side of a boundary, a wrong
+endpoint, missing or extra solutions, degrees for radians, a differentiation or integration step, a
+missing `+ C`, an arithmetic slip, an invalid step, or a wrong final answer, from the most specific rule to
+the most general. Naming never changes a verdict, and the code sits outside the hashed verifier code, so
+it can change without invalidating the risk model. On the generated dev sets every error type the
+generators model maps to the kind a teacher would expect (a reversed sign to "wrong side of a boundary",
+a missing root, a missing quadrant, a missing family or a particular solution to "missing solutions", an
+out-of-range angle to "extra solutions", degrees for radians to its own kind). Misconceptions that the
+checks only see as a wrong value (a sign error inside a computation, an off-by-one count) are reported as
+"wrong final answer": the report never claims more about a mistake than a check established. Student
+labels are used only to group the response and are not stored.
+
+## 12. Limitations and next steps
 
 - **Coverage of real solutions.** On ProcessBench the verifiers decide 10.5% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step

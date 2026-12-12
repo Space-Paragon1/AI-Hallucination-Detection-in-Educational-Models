@@ -40,6 +40,7 @@ class Settings:
     max_question_chars: int = 2_000
     max_answer_chars: int = 6_000
     max_batch_items: int = 100
+    max_report_items: int = 500
     # "process": verification runs in a worker pool and is killed after verify_timeout_s.
     # "inline": runs in the request thread (tests, notebooks, single-user CLI use).
     verify_mode: str = "process"
@@ -59,6 +60,7 @@ def get_settings() -> Settings:
         max_question_chars=_env_int("HG_MAX_QUESTION_CHARS", 2_000),
         max_answer_chars=_env_int("HG_MAX_ANSWER_CHARS", 6_000),
         max_batch_items=_env_int("HG_MAX_BATCH_ITEMS", 100),
+        max_report_items=_env_int("HG_MAX_REPORT_ITEMS", 500),
         verify_mode=os.getenv("HG_VERIFY_MODE", "process").strip().lower(),
         verify_timeout_s=_env_float("HG_VERIFY_TIMEOUT_S", 5.0),
         verify_workers=_env_int("HG_VERIFY_WORKERS", 2),

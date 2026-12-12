@@ -61,6 +61,9 @@ class ScoreResponse(BaseModel):
     claimed: str | None = Field(None, description="The final answer the response claims.")
     problem: ProblemOut
     checks: list[CheckOut]
+    categories: list[str] = Field(
+        default_factory=list, description="Kinds of mistake the checks found (see GET /v1/meta categories), most specific first."
+    )
     steps: list[StepOut]
     thresholds: ThresholdsOut
     model: ModelOut
@@ -88,6 +91,86 @@ class BatchResponse(BaseModel):
     summary: dict[str, dict[str, int] | int]
 
 
+# --- Class report (teacher dashboard) ---------------------------------------------------------------
+
+
+class ReportItem(BatchItem):
+    student: str | None = Field(None, max_length=100, description="A student or session label (not stored).")
+    group: str | None = Field(None, max_length=100, description="An assignment, lesson or week (not stored).")
+
+
+class ReportRequest(BaseModel):
+    items: list[ReportItem] = Field(..., min_length=1)
+
+
+class ReportOverview(BaseModel):
+    n: int
+    n_questions: int
+    verified_correct: int
+    errors_found: int
+    right_answer_wrong_reasoning: int
+    unverified: int
+    blocked: int
+    sent_to_review: int
+    allowed: int
+
+
+class ExampleRef(BaseModel):
+    index: int
+    id: str | None = None
+    student: str | None = None
+    question: str
+    message: str
+
+
+class CategoryRow(BaseModel):
+    code: str
+    label: str
+    explanation: str
+    count: int
+    share_of_errors: float
+    topics: dict[str, int]
+    examples: list[ExampleRef]
+
+
+class TopicRow(BaseModel):
+    topic: str
+    n: int
+    verified_correct: int
+    errors_found: int
+    unverified: int
+    error_rate: float | None = Field(None, description="Errors among the answers the verifiers decided; None if none decided.")
+
+
+class GroupRow(BaseModel):
+    name: str
+    n: int
+    errors_found: int
+    blocked: int
+    sent_to_review: int
+    error_rate: float | None = None
+
+
+class QueueRow(BaseModel):
+    index: int
+    id: str | None = None
+    student: str | None = None
+    question: str
+    risk: float
+    verdict: str
+    action: str
+
+
+class ClassReport(BaseModel):
+    overview: ReportOverview
+    topics: list[TopicRow]
+    categories: list[CategoryRow]
+    students: list[GroupRow]
+    groups: list[GroupRow]
+    review_queue: list[QueueRow]
+    results: list[BatchResult]
+
+
 class FeedbackRequest(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -111,5 +194,6 @@ class MetaResponse(BaseModel):
     student_levels: list[str]
     thresholds: dict[str, ThresholdsOut]
     problem_kinds: list[str]
+    categories: dict[str, dict[str, str]] = Field(default_factory=dict)
     evidence_bounds: dict[str, tuple[float, float]]
     limits: dict[str, float | int | str]

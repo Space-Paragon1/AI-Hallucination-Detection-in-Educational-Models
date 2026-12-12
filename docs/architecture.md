@@ -41,7 +41,9 @@ into a probability, and a policy turns that probability into an action for a giv
 | | `core/risk_model.py` | loads and evaluates the portable JSON model with NumPy (and its optional `review` section); returns probability, per-feature logit contributions and standardized values |
 | | `core/scoring.py` | clips the model probability to the verdict's evidence bounds; for `unverified` answers the review model's probability `p`, trained on real solutions, sets the position in the review band (`0.50 + 0.09 p`); fixed priors if no model is available |
 | | `policy/decision.py` | per-level thresholds → `allow`, `ask_clarifying_or_verify` or `block_and_verify`; reasons and one-sentence guidance |
+| | `core/categories.py` | names the kind of mistake each failing check describes (wrong side of a boundary, wrong endpoint, missing or extra solutions, degrees for radians, a differentiation or integration step, missing `+ C`, arithmetic, invalid step, wrong final answer) and maps problem kinds to teaching topics. Presentation only: it reads checks and never changes a verdict, and it sits outside the hashed verifier code so the model version does not depend on it |
 | API | `main.py`, `routers/`, `services/scorer.py` | FastAPI app factory, v1 and legacy routes, request IDs, `Server-Timing`, limits, CORS |
+| | `routers/report.py`, `services/report.py` | `POST /v1/report`: scores a class's answers and aggregates them by topic, kind of mistake, student and group, with examples per kind and a review queue of unverified answers by risk. Nothing is stored |
 
 ## Key design decisions
 
@@ -105,6 +107,7 @@ only whitelisted node types, and that no side effect occurs.
 | `HG_VERIFY_WORKERS` | `2` | worker processes |
 | `HG_VERIFY_TIMEOUT_S` | `5` | per-request verification deadline |
 | `HG_MAX_QUESTION_CHARS`, `HG_MAX_ANSWER_CHARS`, `HG_MAX_BATCH_ITEMS` | 2000, 6000, 100 | request limits |
+| `HG_MAX_REPORT_ITEMS` | 500 | answers per class report |
 
 ## Frontend
 
@@ -112,6 +115,10 @@ only whitelisted node types, and that no side effect occurs.
 - **single-answer mode** with an example gallery, verdict banner, risk meter showing the level's thresholds,
   verified correction, step trace with the failing step highlighted, checks, and per-signal contributions;
 - **batch mode**: CSV or JSON Lines, chunked to the API limit, results table, CSV export;
+- **class report** (teacher dashboard): CSV with optional `student` and `group` columns, or the browser's
+  history; stat tiles, ranked bar charts of kinds of mistake and mistakes by topic (one hue, value at the
+  bar end, details on hover and keyboard focus, a table view for each), examples per kind that open in the
+  single-answer view, per-student and per-assignment tables, a review queue, and CSV/JSON export;
 - **history** kept in `localStorage`, exportable as CSV or JSON;
 - **feedback** buttons that call `/v1/feedback`;
 - **deep links**: `?q=…&a=…&level=…` re-runs a check.

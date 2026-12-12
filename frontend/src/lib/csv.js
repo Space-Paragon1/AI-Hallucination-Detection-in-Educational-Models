@@ -55,6 +55,14 @@ const ALIASES = {
   student_level: "student_level",
   level: "student_level",
   id: "id",
+  student: "student",
+  student_name: "student",
+  learner: "student",
+  group: "group",
+  assignment: "group",
+  lesson: "group",
+  week: "group",
+  class: "group",
 };
 
 /** Parse pasted/uploaded batch input. Returns { items, errors }. */
