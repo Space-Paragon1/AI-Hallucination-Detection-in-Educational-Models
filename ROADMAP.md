@@ -3,8 +3,8 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–11 and 16 are done (latest release v1.6.0). 12–14 need money or people; 15 and
-17 are later. Results are in [docs/results.md](docs/results.md).
+**Status:** Phases 0–11, 15 and 16 are done (latest release v1.7.0). 12–14 need money or people; 17 is
+later. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
 |---|---|---|
@@ -23,7 +23,7 @@ the audit found. Phases are ordered so that each one gives the next a trustworth
 | 12 | Teacher-labelled real tutor answers | needs people |
 | 13 | Word problems via LLM formalization | needs paid API |
 | 14 | LLM-as-judge baseline and hybrid | needs paid API |
-| 15 | Matrices and proofs | later |
+| 15 | Matrices and proofs | done (release v1.7.0) |
 | 16 | Teacher dashboard | done (release v1.6.0) |
 | 17 | Streaming verification | later |
 
@@ -246,7 +246,27 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
 - [ ] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
       cannot parse
 
-## Phase 15: Matrices and proofs (later)
+## Phase 15: Matrices and proofs (done, release v1.7.0)
+
+- [x] Matrix literals in brackets (`[[1, 2], [3, 4]]`), semicolon rows (`[1 2; 3 4]`), row-per-line text and
+      LaTeX `pmatrix`/`bmatrix`/`vmatrix`, masked before the text is normalized; a small exact evaluator for
+      named matrices with sums, products, scalar multiples, powers, `^T`, `^(-1)`, `I`, `det`, `tr`, `rank`
+      and `adj`, which reports products whose sizes do not match and singular inverses as undefined
+- [x] Matrix questions: an expression (AB, 2A − B, A^T B, A^(-1)) or the determinant, inverse, transpose, trace,
+      rank or eigenvalues of one matrix; "AB is not defined" and "A has no inverse" are answers; complex
+      eigenvalues and symbolic entries stay unverified
+- [x] Wrong answers matched against named misconceptions: entry-by-entry products, BA for AB, ad + bc,
+      cofactor signs, the adjugate not divided by the determinant, swap without negation (and the reverse),
+      reciprocals of entries, a transpose left unchanged, diagonal entries as eigenvalues, the trace as the
+      sum of all entries; steps that state a matrix or determinant are checked
+- [x] Proofs of identities ("prove / show / verify that L = R"): every link of the chain must be an identity,
+      and the valid links must join the two sides (restating the question is not a link); a failing link
+      gets a counterexample, and known slips (a power or square root of a sum split term by term,
+      sin 2u = 2 sin u, the reciprocal of a sum) are named; calling a true identity false is incorrect
+- [x] Two kinds of mistake for the class report ("Matrix rule misapplied", "Algebra rule misapplied") and
+      two topics (Matrices, Proofs of identities)
+- [x] Generated evaluation sets `data/matrices/` (four families) and `data/identities/` (three families),
+      dev and test disjoint by question; no verdict changed on any earlier dev split or on ProcessBench dev
 
 ## Phase 16: Teacher dashboard (done, release v1.6.0)
 

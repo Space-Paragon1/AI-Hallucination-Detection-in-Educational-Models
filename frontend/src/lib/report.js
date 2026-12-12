@@ -12,7 +12,9 @@ export const SAMPLE_CLASS = `id,student,group,student_level,question,model_answe
 9,Dee,Week 2,Calculus,"Find the derivative of x^2 sin(x)","d/dx[x^2 sin x] = 2x cos x. So the derivative is 2x sin(x) + x^2 cos(x)."
 10,Dee,Week 2,Calculus,"Find the integral of 6x^2","The integral is 2x^3."
 11,Cy,Week 2,Algebra I,"What is the smallest integer x such that 3x > 7?","x > 7/3, so the smallest integer is 2."
-12,Dee,Week 2,Algebra I,"A train travels 180 miles at 60 mph. How long does it take?","It takes 3 hours."`;
+12,Dee,Week 2,Algebra I,"A train travels 180 miles at 60 mph. How long does it take?","It takes 3 hours."
+13,Ben,Week 2,Precalculus,"Find the determinant of A = [[2, 3], [1, 4]]","det(A) = 2*4 + 3*1 = 11."
+14,Ana,Week 2,Algebra II,"Prove that (x + 2)^2 - x^2 = 4x + 4","LHS = (x + 2)^2 - x^2 = x^2 + 4 - x^2 = 4, which is not 4x + 4, so it is not an identity."`;
 
 /** Items for a report from the "Check one answer" history (newest first in history; oldest first here). */
 export function itemsFromHistory(history) {

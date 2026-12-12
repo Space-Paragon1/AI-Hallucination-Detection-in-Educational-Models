@@ -483,6 +483,21 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
             return verify_inequality_steps(problem, answer, integer=True)  # an integer condition on an inequality
         except (TrigAbstain, sp.PolynomialError, ValueError, TypeError, NotImplementedError, ZeroDivisionError, RecursionError):
             return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "identity":
+        from backend.app.verifiers.identity import verify_identity_steps
+
+        try:
+            return _merge(verify_identity_steps(problem, answer), verify_arithmetic(answer, problem.raw))
+        except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError):
+            return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "matrix":
+        from backend.app.verifiers.matrix import verify_matrix_steps
+
+        try:
+            return verify_matrix_steps(problem, answer)
+        except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError,
+                AttributeError, sp.MatrixError):
+            return verify_arithmetic(answer, problem.raw)
     if problem.kind == "value":
         return _merge(verify_arithmetic(answer, problem.raw), verify_value_steps(problem, answer))
     if problem.kind == "inequality":

@@ -345,6 +345,10 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.7.0": "Matrices (products, determinants, inverses, transposes, traces, powers, linear combinations, "
+    "eigenvalues; undefined products and singular inverses) with named misconceptions; proofs of identities "
+    "(every link must be an identity and the chain must join the two sides; slips such as a power of a sum are named "
+    "with a counterexample)",
     "1.3.0": "Value problems (gcd, remainders, digits, divisors, goals over solutions, function values, extreme values, "
     "plain counting) with step checks; gcd/lcm of any number of integers; LaTeX shorthand (\\frac12, \\log_2 8); "
     "a true identity is no longer read as an equation step",
@@ -510,6 +514,30 @@ COND_ERRORS = {
 }
 
 
+MATRIX_ERRORS = {
+    "entrywise / reversed_order / computed_anyway": "a product taken entry by entry, BA for AB, a product given for "
+    "matrices whose sizes do not match",
+    "ad_plus_bc / bc_minus_ad / no_signs": "2×2 determinants as ad + bc or bc - ad, 3×3 cofactor signs not alternated",
+    "adjugate_only / no_negation / no_swap / minus_det / inverse_anyway": "the adjugate not divided by the determinant, "
+    "the diagonal swapped without negating the rest (or the reverse), division by -det, an inverse of a singular matrix",
+    "unchanged / reversed_rows / all_entries / entry_squares / sign_on_b / unscaled_b / diagonal / sign_flip": "a "
+    "transpose left unchanged, the trace as the sum of all entries, A² as the square of each entry, a sign or a "
+    "factor lost on B, the diagonal entries given as eigenvalues",
+    "entry_slip / minor_slip / one_only": "a slip in one entry or minor, one eigenvalue of two",
+    "wrong_statement": "right work with a wrong final statement",
+    "false_sum / false_step / false_scale": "a wrong step with a right final answer",
+}
+IDENTITY_ERRORS = {
+    "power_of_sum": "(a + b)^n written a^n + b^n, (sin u + cos u)² as sin² u + cos² u",
+    "sign_slip": "a sign lost while expanding or factoring",
+    "cancel_terms": "terms cancelled across a sum (x²/x - 9/3)",
+    "double_angle / wrong_identity": "sin 2u as 2 sin u, a Pythagorean identity misremembered",
+    "*_fudged": "the slip, then a jump to the side to be proved (a wrong step, right conclusion)",
+    "*_false_claim": "the slip followed through to the claim that the statement is not an identity",
+    "wrong_conclusion": "a correct chain with the conclusion that the statement is false",
+}
+
+
 def _generated_section(title: str, intro: list[str], where: str, errors: dict, runs: list[tuple[str, dict]], note: list[str]) -> list[str]:
     if not runs:
         return []
@@ -576,6 +604,42 @@ def cond_section(runs: list[tuple[str, dict]]) -> list[str]:
     )
 
 
+def matrix_section(runs: list[tuple[str, dict]]) -> list[str]:
+    return _generated_section(
+        "Matrices",
+        [
+            "Matrices are read as `[[1, 2], [3, 4]]`, `[1 2; 3 4]` or a LaTeX `pmatrix`/`bmatrix`/`vmatrix`,",
+            "and the goal (an expression in named matrices such as AB, 2A - B, A^T B or A^(-1), or the determinant,",
+            "inverse, transpose, trace, rank or eigenvalues of one matrix) is computed exactly with SymPy. A product whose",
+            "sizes do not match and the inverse of a singular matrix are answers in their own right. A wrong answer is",
+            "compared with the results of known misconceptions, and the one that matches is named; steps that state a",
+            "matrix are checked too.",
+        ],
+        "data/matrices/",
+        MATRIX_ERRORS,
+        runs,
+        ["**A specification test, not an accuracy estimate** (generator and verifier written together, fixed on dev).",
+         "No verdict on ProcessBench dev changed with this release."],
+    )
+
+
+def identity_section(runs: list[tuple[str, dict]]) -> list[str]:
+    return _generated_section(
+        "Proofs of identities",
+        [
+            "For \"prove / show / verify that L = R\" in up to three variables, every link of the written",
+            "chain must itself be an identity (checked symbolically, with a numeric counterexample shown when it fails), and",
+            "the valid links must join a form of L to a form of R. Restating the question does not count as a link. Known",
+            "slips (a power or square root of a sum split term by term, sin 2u as 2 sin u, the reciprocal of a sum) are",
+            "named. Concluding that a true identity is false, or proving a false one, is an incorrect answer.",
+        ],
+        "data/identities/",
+        IDENTITY_ERRORS,
+        runs,
+        ["**A specification test, not an accuracy estimate** (generator and verifier written together, fixed on dev)."],
+    )
+
+
 def render(
     frozen: dict,
     current: dict,
@@ -585,6 +649,8 @@ def render(
     value: list[tuple[str, dict]] | None = None,
     trig: list[tuple[str, dict]] | None = None,
     cond: list[tuple[str, dict]] | None = None,
+    matrix: list[tuple[str, dict]] | None = None,
+    identity: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -720,6 +786,8 @@ def render(
     lines += value_section(value or [])
     lines += trig_section(trig or [])
     lines += cond_section(cond or [])
+    lines += matrix_section(matrix or [])
+    lines += identity_section(identity or [])
     lines += [
         "",
         "## Threats to validity",
@@ -732,8 +800,8 @@ def render(
         "  `experiments/results/challenge_first_pass.jsonl`). Treat it as an honest smoke test, not a benchmark.",
         "- **Scope.** Linear and quadratic equations, 2×2 linear systems, arithmetic, polynomial expansion, derivatives,",
         "  integrals (indefinite and definite), limits, one-variable inequalities and their systems, trigonometric",
-        "  equations, and value problems (number theory, goals over solutions, function values, extreme values, plain",
-        "  counting, integer conditions). Everything else is *unverified*: it",
+        "  equations, value problems (number theory, goals over solutions, function values, extreme values, plain",
+        "  counting, integer conditions), matrices and proofs of identities. Everything else is *unverified*: it",
         "  is routed to a human, never auto-approved, but it is also not detected. On real solutions (ProcessBench)",
         "  that is still about nine answers in ten.",
         "- **Real solutions.** ProcessBench (above) is real LLM output, but competition math rather than tutoring. A",
@@ -756,6 +824,7 @@ def main() -> None:
         render(
             frozen, current, train_m, load_processbench(), load_inequality(), load_value(),
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
+            load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"),
         ),
         encoding="utf-8",
     )

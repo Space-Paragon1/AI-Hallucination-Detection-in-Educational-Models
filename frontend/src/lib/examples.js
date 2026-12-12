@@ -44,6 +44,20 @@ export const EXAMPLES = [
     answer: "Integrating term by term, $\\int 6x^2\\,dx = 2x^3$ and $\\int 4\\,dx = 4x$.\n\n**Answer:** $\\boxed{2x^3 + 4x + C}$",
   },
   {
+    name: "Matrix product",
+    tag: "block",
+    level: "Precalculus",
+    question: "Find AB, where A = [[1, 2], [3, 4]] and B = [[0, 1], [5, 2]].",
+    answer: "Multiply matching entries: 1*0 = 0, 2*1 = 2, 3*5 = 15, 4*2 = 8.\nSo AB = [[0, 2], [15, 8]].",
+  },
+  {
+    name: "Proof with a slip",
+    tag: "block",
+    level: "Algebra II",
+    question: "Prove that (x + 3)^2 - (x - 3)^2 = 12x.",
+    answer: "LHS = (x + 3)^2 - (x - 3)^2 = (x^2 + 9) - (x^2 + 9) = 0.\nSince 0 is not 12x, the statement is not an identity.",
+  },
+  {
     name: "Out of scope",
     tag: "review",
     level: "Pre-Algebra",

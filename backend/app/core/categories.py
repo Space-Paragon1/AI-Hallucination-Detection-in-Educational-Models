@@ -38,6 +38,12 @@ CATEGORIES: dict[str, Category] = {
                  "The answer includes values that are not solutions, or that lie outside the interval asked for."),
         Category("units", "Degrees and radians mixed up",
                  "Angles are given in degrees for a question in radians, or the reverse."),
+        Category("matrix_rule", "Matrix rule misapplied",
+                 "A rule of matrix algebra is broken: multiplying entry by entry or in the wrong order, ad + bc for a "
+                 "determinant, an adjugate not divided by the determinant, or a product or inverse that does not exist."),
+        Category("algebra_rule", "Algebra rule misapplied",
+                 "A rule of algebra or trigonometry is applied wrongly: a power or square root split over a sum, sin 2x "
+                 "written as 2 sin x, or 1/(a + b) as 1/a + 1/b."),
         Category("calculus_rule", "Differentiation or integration step",
                  "A step that differentiates or integrates is wrong: a dropped chain factor, a product rule applied as a product, a sign."),
         Category("missing_constant", "Missing + C",
@@ -55,6 +61,13 @@ CATEGORIES: dict[str, Category] = {
 _RULES: list[tuple[str, frozenset[str] | None, re.Pattern]] = [
     ("missing_constant", frozenset({"constant"}), re.compile(r"constant of integration", re.I)),
     ("units", None, re.compile(r"\bin degrees\b.*\bin radians\b|\bin radians\b.*\bin degrees\b", re.I)),
+    ("matrix_rule", None, re.compile(
+        r"entry by entry|not commutative|ad − bc|cofactor signs|is the adjugate|adjugate is multiplied|"
+        r"divided by the determinant, not|off-diagonal entries|matrix of reciprocals|transpose turns rows|"
+        r"eigenvalues only of a triangular|sum of the diagonal entries only|\bis not defined, but\b|"
+        r"so it has no inverse, but|has no (?:determinant|trace|powers), but", re.I)),
+    ("algebra_rule", None, re.compile(
+        r"power of a sum is not|square root does not split|double-angle formula|reciprocal of a sum", re.I)),
     ("sign_reversal", None, re.compile(r"wrong side of the boundar|sign must be reversed|reverses the inequality sign", re.I)),
     ("endpoint", None, re.compile(r"\bendpoint\b", re.I)),
     ("missing_solution", None, re.compile(
@@ -107,6 +120,8 @@ TOPICS: dict[str, str] = {
     "simplify": "Simplifying expressions",
     "value": "Number and value problems",
     "trig": "Trigonometric equations",
+    "matrix": "Matrices",
+    "identity": "Proofs of identities",
     "unknown": "Other (not verified)",
 }
 

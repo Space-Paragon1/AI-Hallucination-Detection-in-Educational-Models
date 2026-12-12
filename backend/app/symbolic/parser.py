@@ -339,7 +339,7 @@ def _check_commas(expr: str) -> None:
 
 
 @lru_cache(maxsize=4096)
-def _parse_cached(prepared: str, variables: frozenset[str]) -> sp.Expr:
+def _parse_unevaluated(prepared: str, variables: frozenset[str]) -> sp.Basic:
     local_ns = _local_namespace(variables)
     try:
         unevaluated = parse_expr(
@@ -356,6 +356,13 @@ def _parse_cached(prepared: str, variables: frozenset[str]) -> sp.Expr:
     if not isinstance(unevaluated, sp.Basic):
         raise MathParseError("not a math expression")
     _guard_tree(unevaluated)
+    return unevaluated
+
+
+@lru_cache(maxsize=4096)
+def _parse_cached(prepared: str, variables: frozenset[str]) -> sp.Expr:
+    local_ns = _local_namespace(variables)
+    _parse_unevaluated(prepared, variables)
     try:
         result = parse_expr(
             prepared,
@@ -381,6 +388,13 @@ def parse_math(text: str, variables: frozenset[str] | set[str] | tuple = frozens
     """
     variables = frozenset(variables)
     return _parse_cached(prepare(text, variables), variables)
+
+
+def parse_structure(text: str, variables: frozenset[str] | set[str] | tuple = frozenset()) -> sp.Basic:
+    """The expression as written, without SymPy's automatic simplification: ``(x - 1)(x + 1)/(x - 1)``
+    stays a quotient instead of becoming ``x + 1``. Used to tell written forms apart."""
+    variables = frozenset(variables)
+    return _parse_unevaluated(prepare(text, variables), variables)
 
 
 _RELATION_SPLIT = re.compile(r"(?<![<>!=])=(?!=)")

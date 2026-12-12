@@ -539,6 +539,21 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
             return verify_trig_final(problem, answer)
         except (TrigAbstain, MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
             return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
+    if problem.kind == "identity":
+        from backend.app.verifiers.identity import verify_identity_final
+
+        try:
+            return verify_identity_final(problem, answer)
+        except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError) as exc:
+            return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
+    if problem.kind == "matrix":
+        from backend.app.verifiers.matrix import verify_matrix_final
+
+        try:
+            return verify_matrix_final(problem, answer)
+        except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError,
+                AttributeError, sp.MatrixError) as exc:
+            return FinalResult(Check("final_answer", INCONCLUSIVE, f"Verification error: {type(exc).__name__}."))
     answer_norm = normalize_text(answer)
     targets = frozenset(v.name for v in problem.variables) if problem.kind in ("equation", "system", "value") else frozenset()
     region = extract_final_region(answer, targets)

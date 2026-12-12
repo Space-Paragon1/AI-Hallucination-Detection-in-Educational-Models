@@ -1,0 +1,92 @@
+{
+  "seed": 2031,
+  "splits": {
+    "matrix_dev": {
+      "n": 610,
+      "sha256_16": "c7d4255676cf0ee3",
+      "label_counts": {
+        "0": 320,
+        "1": 290
+      },
+      "families": {
+        "mat_product": 152,
+        "mat_det": 160,
+        "mat_inverse": 144,
+        "mat_misc": 154
+      },
+      "error_types": {
+        "none": 320,
+        "wrong_statement": 57,
+        "false_sum": 17,
+        "computed_anyway": 8,
+        "entry_slip": 30,
+        "entrywise": 4,
+        "reversed_order": 5,
+        "ad_plus_bc": 9,
+        "false_step": 11,
+        "no_signs": 10,
+        "bc_minus_ad": 12,
+        "minor_slip": 12,
+        "false_scale": 9,
+        "adjugate_only": 7,
+        "no_negation": 9,
+        "minus_det": 10,
+        "inverse_anyway": 16,
+        "no_swap": 6,
+        "reversed_rows": 7,
+        "unchanged": 4,
+        "diagonal": 8,
+        "one_only": 7,
+        "entry_squares": 10,
+        "all_entries": 5,
+        "sign_on_b": 6,
+        "unscaled_b": 4,
+        "sign_flip": 7
+      }
+    },
+    "matrix_test": {
+      "n": 913,
+      "sha256_16": "8183c8e224956e5d",
+      "label_counts": {
+        "0": 480,
+        "1": 433
+      },
+      "families": {
+        "mat_product": 226,
+        "mat_det": 236,
+        "mat_inverse": 222,
+        "mat_misc": 229
+      },
+      "error_types": {
+        "none": 480,
+        "wrong_statement": 60,
+        "entry_slip": 37,
+        "computed_anyway": 14,
+        "false_sum": 31,
+        "entrywise": 13,
+        "reversed_order": 7,
+        "no_signs": 21,
+        "minor_slip": 21,
+        "false_step": 13,
+        "ad_plus_bc": 13,
+        "bc_minus_ad": 19,
+        "no_swap": 16,
+        "minus_det": 13,
+        "false_scale": 16,
+        "adjugate_only": 15,
+        "inverse_anyway": 18,
+        "no_negation": 15,
+        "all_entries": 9,
+        "entry_squares": 9,
+        "sign_flip": 11,
+        "diagonal": 11,
+        "one_only": 14,
+        "unchanged": 6,
+        "reversed_rows": 15,
+        "sign_on_b": 9,
+        "unscaled_b": 7
+      }
+    }
+  },
+  "question_overlap": 0
+}

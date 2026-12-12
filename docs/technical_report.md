@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.6.0*
+*Technical report, v1.7.0*
 
 ## Abstract
 
@@ -362,7 +362,46 @@ checks only see as a wrong value (a sign error inside a computation, an off-by-o
 "wrong final answer": the report never claims more about a mistake than a check established. Student
 labels are used only to group the response and are not stored.
 
-## 12. Limitations and next steps
+## 12. Matrices and proofs of identities
+
+**Matrices.** Matrix literals are found in the raw text before normalization, because normalization would
+turn `[[1, 2], [3, 4]]` into nested lists and `\begin{pmatrix}` into nothing; each literal becomes a
+placeholder, and the rest of the text is normalized as usual. A small recursive-descent evaluator (no
+`eval`, at most 6×6, exact rationals) computes expressions in named matrices and placeholders: sums,
+products, scalar multiples, integer powers, `^T`, `^(-1)`, a scaled identity `I`, `det`, `tr`, `rank` and
+`adj`. A product whose sizes do not match and the inverse of a singular matrix are not errors of the
+evaluator but answers: "AB is not defined" and "A has no inverse" are claims that can be right. When a
+claim is wrong, it is compared with what each known misconception would have produced from the same
+operands (an entry-by-entry product, BA for AB, ad + bc, uniform cofactor signs, the adjugate without the
+division, a swap without the negation, reciprocals of entries, an unchanged transpose, the diagonal as the
+eigenvalues), and a match is named in the feedback and in the class report ("Matrix rule misapplied").
+Steps that state a matrix or a determinant are evaluated; ordinary arithmetic in the same answer goes to
+the generic check. Eigenvalues are verified only when they are real and rational, as a multiset.
+
+**Proofs of identities.** "Prove that L = R" has no final value to compare. The verifier therefore checks
+the proof's structure: every link `a = b` of the written chain must be an identity over the reals (checked
+with the same equivalence test as expression steps), and the links that hold must connect a form of L to a
+form of R. Nodes are keyed by the *unevaluated* parse (`parse_structure`), because SymPy's automatic
+simplification would otherwise merge `(x + 1)^2 − (x − 1)^2` with its expansion and make every proof look
+connected; the restatement of the question ("LHS = RHS") is excluded from the graph. A link that fails is
+reported with a counterexample at small values (and at standard angles when trigonometric functions are
+present), and if replacing one subterm by a known slip reproduces the wrong side, the slip is named: a
+power or a square root split over a sum, sin 2u as 2 sin u, cos 2u as 2 cos u, the reciprocal of a sum.
+Concluding that a true identity is false is an incorrect answer; for a false statement only "not an
+identity" is right. Statements with conditions, inequalities or more than three variables are not claimed.
+
+**Evaluation.** Two generated sets (`data/matrices/`, 610 dev and 913 test answers; `data/identities/`,
+360 dev and 540 test answers) were used as before: dev until perfect, test once. Every test answer in both sets is decided and classified correctly: no
+correct answer is blocked and every wrong one is. Dev surfaced four verifier bugs and three generator bugs, listed in the datasheet; a fourth generator
+bug (too few distinct polynomial identities, so the first test split had none) was found in the first
+test run's family table, and that run was discarded and the set regenerated before release. No
+verdict changed on any earlier dev split or on ProcessBench dev, where no problem is claimed by either
+verifier: competition matrices and proofs are rarely in these forms. On ProcessBench test one more
+solution is decided, as wrong, which its label confirms (168 of 1,598 wrong solutions blocked, 167 in
+v1.6.0); the other frozen test splits are identical. These are specification tests, not
+accuracy estimates.
+
+## 13. Limitations and next steps
 
 - **Coverage of real solutions.** On ProcessBench the verifiers decide 10.5% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step
@@ -379,7 +418,8 @@ labels are used only to group the response and are not stored.
   translates the problem into a formal specification, which the existing verifiers then check, so the
   LLM is never trusted to *judge* correctness itself. Counting with conditions, trigonometric equations
   without a closed-form solution and integer conditions with further constraints ("x is even") are not
-  modelled.
+  modelled. Proofs other than a chain of equalities (induction, cases, inequalities) and matrices with
+  symbolic or complex entries are not modelled either.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

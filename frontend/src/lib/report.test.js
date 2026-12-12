@@ -6,7 +6,7 @@ describe("class report helpers", () => {
   it("parses the sample class with student and group columns", () => {
     const { items, errors } = parseBatchInput(SAMPLE_CLASS);
     expect(errors).toEqual([]);
-    expect(items).toHaveLength(12);
+    expect(items).toHaveLength(14);
     expect(items[0]).toMatchObject({ id: "1", student: "Ana", group: "Week 1", student_level: "Algebra I" });
   });
 

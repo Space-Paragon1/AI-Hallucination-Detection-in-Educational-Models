@@ -1,4 +1,4 @@
-# Model card: Hallucination Guard risk model v1.6.0
+# Model card: Hallucination Guard risk model v1.7.0
 
 Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
 `backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
@@ -36,9 +36,9 @@ Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed ar
 - **Secondary**: offline auditing of tutor-model outputs (batch API, CSV export) and collecting teacher
   labels.
 - **Out of scope**: grading student work, any high-stakes decision about a student, non-math content,
-  and math outside the verified problem types (word problems, geometry, proofs, counting with
-  conditions), where the output is
-  `unverified` with risk in [0.50, 0.59] (always reviewed).
+  and math outside the verified problem types (word problems, geometry, proofs other than a chain of
+  equalities, counting with conditions), where the output is `unverified` with risk in [0.50, 0.59]
+  (always reviewed).
 
 ## Training data
 
@@ -63,7 +63,7 @@ Frozen first evaluation of the held-out data. The full deployed system is the mo
 | Challenge (n = 72) | 0.986 [0.957, 0.998] | 81.8% [67.7, 93.8] | 0.0% [0, 0] | 15.4% | 0.010 |
 
 **Real LLM solutions.** On 2,439 held-out ProcessBench solutions (competition math, expert labels), the
-v1.6.0 system (identical aggregates to v1.5.0) has error verdicts that are right 87.0% of the time, 3.0% of correct solutions are blocked, and three
+v1.7.0 system (one more wrong solution caught than in v1.5.0 and v1.6.0; the rounded figures are unchanged) has error verdicts that are right 87.0% of the time, 3.0% of correct solutions are blocked, and three
 wrong solutions are labelled `correct` (most likely a right final number after a wrong step; 0 in v1.1.0 and
 v1.2.0, 1 in v1.3.0 and v1.4.0). It decides only 10.5% of solutions. The risk's AUROC there was 0.57 up to
 v1.3.0, because the synthetic-data model barely ranks answers the verifiers could not check; with the review

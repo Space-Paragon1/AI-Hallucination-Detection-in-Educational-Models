@@ -3,7 +3,7 @@ PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 NPM ?= npm
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real eval-ineq up down clean
+.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real eval-ineq eval-values eval-trig eval-cond eval-matrix eval-identity up down clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
@@ -83,6 +83,14 @@ eval-trig: ## Regenerate the trigonometric-equation set and evaluate on its dev 
 eval-cond: ## Regenerate the systems / integer-conditions set and evaluate on its dev split
 	$(PY) -m experiments.benchmark.conditions
 	$(PY) -m experiments.external.eval_processbench --split cond_dev
+
+eval-matrix: ## Regenerate the matrix set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.matrices
+	$(PY) -m experiments.external.eval_processbench --split matrix_dev
+
+eval-identity: ## Regenerate the proofs-of-identities set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.identities
+	$(PY) -m experiments.external.eval_processbench --split identity_dev
 
 # ---- containers ----
 up: ## docker compose: UI on :8080, API on :8000

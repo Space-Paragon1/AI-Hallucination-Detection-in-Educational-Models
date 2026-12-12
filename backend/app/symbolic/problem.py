@@ -16,6 +16,10 @@ Supported problem kinds
                        (see ``trig.py``)
 ``value``              one number computed from the question: number theory, goals on equations
                        and systems, function evaluation, extreme values (see ``value.py``)
+``matrix``             a determinant, inverse, transpose, trace, rank, eigenvalues or matrix expression
+                       (see ``matrix.py``)
+``identity``           "Prove / show / verify that L = R" for an algebraic or trigonometric identity
+                       (see ``verifiers/identity.py``)
 ``unknown``            anything else (word problems, proofs, ...)
 """
 
@@ -39,7 +43,7 @@ from backend.app.symbolic.parser import (
 )
 
 CALCULUS_KINDS = {"derivative", "integral", "definite_integral", "limit"}
-ALGEBRA_KINDS = {"equation", "system", "simplify", "inequality", "trig"}
+ALGEBRA_KINDS = {"equation", "system", "simplify", "inequality", "trig", "matrix", "identity"}
 INEQUALITY_OPS = ("<=", ">=", "<", ">")
 _INEQUALITY_SPLIT = re.compile(r"(<=|>=|<|>)")
 
@@ -72,6 +76,8 @@ class Problem:
     unit: str = ""
     interval: sp.Interval | None = None
     text: str = ""
+    # Kind-specific data that does not fit the fields above (matrices: a ``MatrixTask``).
+    payload: object = field(default=None, compare=False, hash=False)
 
     @property
     def domain(self) -> str:
@@ -101,6 +107,14 @@ class Problem:
             return f"Solve {'the system ' if self.groups else ''}{', '.join(texts)} for {self.variable}"
         if self.kind == "value":
             return f"Find the {self.goal}"
+        if self.kind == "matrix":
+            from backend.app.symbolic.matrix import describe_task
+
+            return describe_task(self.payload)
+        if self.kind == "identity":
+            from backend.app.symbolic.equivalence import tidy_math
+
+            return f"Prove {tidy_math(self.text)}"
         if self.kind == "trig":
             from backend.app.symbolic.equivalence import tidy_math
             from backend.app.symbolic.trig import interval_text
@@ -439,6 +453,38 @@ def _parse_trig(q: str) -> Problem | None:
     )
 
 
+_PROVE = re.compile(
+    r"^\s*(?:prove|show|verify|demonstrate|establish)\s+(?:that\s+|the\s+(?:following\s+)?(?:trigonometric\s+|algebraic\s+)?"
+    r"identity\s*:?\s*(?:that\s+)?|the\s+following\s*:?\s*)?(?P<body>.+?)\s*"
+    r"(?:,?\s*(?:for\s+(?:all|every|any)\s+(?:real\s+)?(?:numbers?\s+|values?\s+(?:of\s+)?)?[a-z](?:\s*(?:,|and)\s*[a-z])*"
+    r"(?:\s+(?:where|for\s+which)\s+(?:both\s+sides\s+are|it\s+is|the\s+expressions?\s+(?:is|are))\s+defined)?"
+    r"|(?:is|holds)\s+(?:an\s+identity|true|for\s+all\s+[a-z]))\s*)?[.!]?\s*$",
+    re.I,
+)
+
+
+def _parse_identity(q: str) -> Problem | None:
+    """"Prove that (a + b)^2 - (a - b)^2 = 4ab", "Verify the identity sin^2 x / (1 - cos x) = 1 + cos x"."""
+    m = _PROVE.match(q)
+    if not m:
+        return None
+    body = m.group("body").strip().rstrip(".:")
+    if body.count("=") != 1 or re.search(r"[<>≠]|\b(?:if|then|when|where|is|are|integer|divisible|prime|odd|even)\b", body, re.I):
+        return Problem("unknown", raw=q, note="proof of a statement that is not an identity between two expressions")
+    lhs_text, rhs_text = body.split("=")
+    try:
+        lhs, rhs = parse_math(lhs_text), parse_math(rhs_text)
+    except MathParseError as exc:
+        return Problem("unknown", raw=q, note=f"identity: {exc}")
+    symbols = tuple(sorted((lhs - rhs).free_symbols | lhs.free_symbols | rhs.free_symbols, key=lambda s: s.name))
+    if not symbols or len(symbols) > 3:
+        return Problem("unknown", raw=q, note="identity without one to three variables")
+    if sp.Symbol("i") in symbols:
+        return Problem("unknown", raw=q, note="complex numbers are not supported")
+    return Problem("identity", raw=q, variables=symbols, variable=symbols[0] if len(symbols) == 1 else None,
+                   equations=((lhs, rhs),), text=f"{lhs_text.strip()} = {rhs_text.strip()}")
+
+
 def _parse_equations(q: str) -> Problem | None:
     if "=" not in q:
         return None
@@ -481,12 +527,20 @@ def _parse_equations(q: str) -> Problem | None:
 
 @lru_cache(maxsize=2048)
 def parse_problem(question: str) -> Problem:
+    # Matrix notation does not survive normalization, so matrix questions are read from the raw text.
+    from backend.app.symbolic.matrix import parse_matrix_question
+
+    matrix = parse_matrix_question(question)
+    if isinstance(matrix, tuple):
+        return Problem("unknown", raw=normalize_text(question), note=matrix[1])
+    if matrix is not None:
+        return Problem("matrix", raw=normalize_text(question), goal=matrix.goal, payload=matrix)
     q = normalize_text(question)
     q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
     if not q:
         return Problem("unknown", raw=question, note="empty question")
     problem = Problem("unknown", raw=q, note="unsupported problem type")
-    for parser in (_parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_trig, _parse_equations,
+    for parser in (_parse_identity, _parse_limit, _parse_integral, _parse_derivative, _parse_inequality, _parse_trig, _parse_equations,
                    _parse_evaluate):
         parsed = parser(q)
         if parsed is not None:
@@ -557,8 +611,8 @@ def unmodelled_words(kind: str, normalized_question: str) -> list[str]:
 
 
 def _scope_gate(problem: Problem, q: str) -> Problem:
-    if problem.kind == "unknown":
-        return problem
+    if problem.kind in ("unknown", "identity"):
+        return problem  # an identity question is matched as a whole by _PROVE
     extra = unmodelled_words(problem.kind, q)
     if extra:
         return Problem("unknown", raw=q, note="question has conditions the verifier does not model: " + ", ".join(extra[:6]))

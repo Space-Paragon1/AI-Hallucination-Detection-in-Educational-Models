@@ -32,13 +32,18 @@ DATA_DIRS = {
     "trig_test": REPO / "data" / "trig",
     "cond_dev": REPO / "data" / "conditions",
     "cond_test": REPO / "data" / "conditions",
+    # Matrices and proofs of identities (v1.7 family sets)
+    "matrix_dev": REPO / "data" / "matrices",
+    "matrix_test": REPO / "data" / "matrices",
+    "identity_dev": REPO / "data" / "identities",
+    "identity_test": REPO / "data" / "identities",
 }
 BENCH_DIR = REPO / "data" / "benchmark"
 CACHE_DIR = REPO / "experiments" / "cache"
 HG_SPLITS = ["train", "dev", "dev_ood", "test", "test_ood", "challenge"]
 # ProcessBench (downloaded by `make processbench`, not committed) is featurized by eval_processbench.
 SPLITS = [*HG_SPLITS, "pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test", "trig_dev", "trig_test", "cond_dev",
-          "cond_test"]
+          "cond_test", "matrix_dev", "matrix_test", "identity_dev", "identity_test"]
 _SOURCE_GLOBS = ["backend/app/symbolic/*.py", "backend/app/verifiers/*.py", "backend/app/features/*.py", "backend/app/core/analysis.py"]
 
 

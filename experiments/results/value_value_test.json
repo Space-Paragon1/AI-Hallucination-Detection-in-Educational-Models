@@ -1,7 +1,7 @@
 {
  "split": "value_test",
- "model_version": "1.6.0+63a18bb079a1",
- "verifier_code_version": "63a18bb079a1",
+ "model_version": "1.7.0+f766fa866c0d",
+ "verifier_code_version": "f766fa866c0d",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

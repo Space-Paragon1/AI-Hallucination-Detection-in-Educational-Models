@@ -120,6 +120,16 @@ As for inequalities: same script and metrics, no step-location metrics, not used
 
 Same script and metrics, not used for training.
 
+## Matrices and proofs of identities
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate (seeds 2031, 2032) | `python -m experiments.benchmark.matrices`, `python -m experiments.benchmark.identities` | `data/matrices/matrix_{dev,test}.jsonl`, `data/identities/identity_{dev,test}.jsonl`, manifests |
+| 2. Development | `make eval-matrix`, `make eval-identity` | `experiments/results/matrix_matrix_dev.json`, `identity_identity_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split matrix_test --freeze vX.Y.Z` (and `identity_test`) | `experiments/results/matrix_matrix_test_vX.Y.Z.json`, `identity_identity_test_vX.Y.Z.json` |
+
+Same script and metrics, not used for training.
+
 ## Feedback loop
 
 ```bash

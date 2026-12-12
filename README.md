@@ -56,22 +56,24 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | **v1.6.0** |
-|---|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | **v1.7.0** |
+|---|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0, v1.6.0) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.7.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
 is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all). v1.6.0 (the class report) gives the
-same aggregate on every frozen test split.
+same aggregate on every frozen test split. v1.7.0 (matrices and proofs) decides one more ProcessBench test
+solution, correctly as wrong (168 of 1,598 wrong solutions blocked, 167 before); the rounded figures do not
+change, and the other frozen test splits are identical.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -111,6 +113,19 @@ integer conditions ("the smallest integer x such that …", "how many integers �
 generated sets (720 and 954 held-out answers) every answer is decided and no correct answer is blocked;
 one wrong answer of 474 in the second set is approved. On ProcessBench dev, coverage rose from 11.0% to
 11.7% with no new false alarm; on test see the table above. See [docs/results.md](docs/results.md#trigonometric-equations).
+
+### Matrices and proofs of identities
+
+v1.7.0 verifies matrix questions: products and other expressions in named matrices (AB, 2A − B, A^T B,
+A^(-1)), and the determinant, inverse, transpose, trace, rank or eigenvalues of a matrix, written as
+`[[1, 2], [3, 4]]`, `[1 2; 3 4]` or a LaTeX `pmatrix`. "AB is not defined" and "A has no inverse" can be
+right answers. A wrong answer is matched against known misconceptions, so the feedback says *this
+multiplies entry by entry*, *this is BA, not AB* or *the determinant is ad − bc, not ad + bc*. It also
+checks proofs of identities ("prove that (x + 3)² − (x − 3)² = 12x"): every step of the chain must be an
+identity, and the steps must join the two sides. A step that fails gets a counterexample, and slips such
+as squaring a sum term by term or writing sin 2x as 2 sin x are named. On two
+new generated sets (913 and 540 held-out answers) every answer is decided and classified correctly. No verdict
+changed on any earlier dev set; on ProcessBench test one more wrong solution is caught. See [docs/results.md](docs/results.md#matrices).
 
 ## Quick start
 
@@ -191,6 +206,8 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Value problems: gcd, lcm, remainders, digits, divisors; sum / product / largest / number of solutions; an expression given equations; function values; minimum and maximum; plain counting | wrong number; a root that is not one (`x = 4` when the roots are 2 and 3) anywhere in the work; a wrong completed square; lcm for gcd, `n!` without dividing for repeated letters, a circle counted as a row |
 | Trigonometric equations (sin, cos, tan; linear, double angle, quadratic in one function) on an interval or in general, radians or degrees | a solution in the wrong quadrant or missing, a period too short (`kπ` for `2kπ`) or too long, a solution outside the interval, degrees for radians, one period given as the general solution |
 | Systems of inequalities; integer conditions (smallest / largest integer, how many integers, their sum) | one inequality only, the union for the intersection, the boundary of a strict inequality as the answer, excluded endpoints counted, `b − a` for `b − a + 1` |
+| Matrices: products and expressions (AB, 2A − B, A^T B, A^(-1)); determinant, inverse, transpose, trace, rank, eigenvalues | an entry-by-entry product, BA for AB, a product of mismatched sizes, ad + bc, cofactor signs, the adjugate not divided by the determinant, an inverse of a singular matrix, the diagonal as eigenvalues |
+| Proofs of identities ("prove / show / verify that L = R"), algebraic and trigonometric | a step that is not an identity (with a counterexample), a power of a sum taken term by term, sin 2x as 2 sin x, a chain that never reaches the other side, a true identity called false |
 | Numeric claims in **any** solution, including problems it cannot solve | `12 × 7 = 74` in a word problem, `C(10, 3) = 130`, `5! = 100` |
 
 Answers can be plain text, Markdown or LaTeX (`\frac`, `\boxed`, `\int_0^1`, `\lim_{x \to 3}`, `\binom`,
@@ -241,6 +258,8 @@ make eval-ineq   # regenerate the inequality set and score its dev split
 make eval-values # regenerate the value-problem set and score its dev split
 make eval-trig   # regenerate the trigonometric-equation set and score its dev split
 make eval-cond   # regenerate the systems / integer-conditions set and score its dev split
+make eval-matrix # regenerate the matrix set and score its dev split
+make eval-identity # regenerate the proofs-of-identities set and score its dev split
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -259,6 +278,8 @@ data/inequalities/  inequality evaluation set (generated; dev and test)
 data/values/        value-problem evaluation set (generated; dev and test)
 data/trig/          trigonometric-equation evaluation set (generated; dev and test)
 data/conditions/    systems and integer-conditions evaluation set (generated; dev and test)
+data/matrices/      matrix evaluation set (generated; dev and test)
+data/identities/    proofs-of-identities evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
 experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the generated sets
@@ -270,7 +291,8 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 ## Limitations
 
 - **Scope**: word problems, counting with conditions (adjacency, reflections, identical objects),
-  geometry, matrices and proofs are not verified beyond their arithmetic. Inequalities are verified in one
+  geometry, matrices with symbolic entries and proofs other than a chain of equalities (induction, cases,
+  inequalities) are not verified beyond their arithmetic. Inequalities are verified in one
   variable over the reals (regions in the plane are out of scope); trigonometric equations only when SymPy
   gives their solutions in closed form, and integer conditions only on one inequality or system without
   further conditions ("x is even" stays unverified). On real competition solutions (ProcessBench) the
