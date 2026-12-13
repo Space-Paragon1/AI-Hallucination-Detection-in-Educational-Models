@@ -130,6 +130,18 @@ Same script and metrics, not used for training.
 
 Same script and metrics, not used for training.
 
+## Teacher-labelled real tutor answers
+
+See [teacher_study.md](teacher_study.md) for the protocol. No labels have been collected yet.
+
+| Step | Command | Output |
+|---|---|---|
+| Collect | `python -m experiments.teacher import LOGS.csv` or `... generate QUESTIONS.txt --model M` | `data/teacher/pool.jsonl` |
+| Batches | `python -m experiments.teacher batch --annotators t1,t2,t3 --overlap 2` | `data/teacher/batches/<code>_<nn>.jsonl` |
+| Label | UI "Label" tab, exported to `data/teacher/labels/` | `labels-<batch>-<code>.jsonl` |
+| Build | `python -m experiments.teacher build` (`make teacher-status`) | `data/teacher/teacher_{dev,test}.jsonl`, `adjudication_queue.jsonl`, `experiments/results/teacher_agreement.json` |
+| Evaluate | `python -m experiments.external.eval_processbench --split teacher_dev` (test: once per release, `--freeze`) | `experiments/results/teacher_{split}[_{tag}].json` |
+
 ## Streaming verification
 
 | Step | Command | Output |

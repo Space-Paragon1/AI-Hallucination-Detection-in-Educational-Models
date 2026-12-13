@@ -1,7 +1,7 @@
 {
  "format": "hallucination-guard/logreg-isotonic@1",
- "version": "1.8.0+f766fa866c0d",
- "created_at": "2026-12-12T18:43:18+00:00",
+ "version": "1.9.0+f766fa866c0d",
+ "created_at": "2026-12-13T04:45:48+00:00",
  "features": [
   "final_pass",
   "final_fail",

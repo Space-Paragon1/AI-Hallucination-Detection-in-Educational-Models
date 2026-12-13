@@ -39,7 +39,7 @@ RESULTS = REPO / "experiments" / "results"
 ERROR_VERDICTS = ("incorrect", "flawed_reasoning")
 SPLITS = ["dev", "dev_ood", "challenge", "test", "test_ood", "pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev",
           "value_test", "trig_dev", "trig_test", "cond_dev", "cond_test", "matrix_dev", "matrix_test", "identity_dev",
-          "identity_test"]
+          "identity_test", "teacher_dev", "teacher_test"]
 
 
 def prefixes(answer: str) -> list[str]:

@@ -20,6 +20,7 @@ Run: ``python -m experiments.external.eval_processbench --split pb_dev``
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from collections import Counter, defaultdict
@@ -31,7 +32,7 @@ from backend.app.core.scoring import score_parts
 from backend.app.policy.decision import thresholds_for
 from backend.app.symbolic.normalize import normalize_text
 from experiments.evaluate import RESULTS_DIR, auroc, bootstrap
-from experiments.featurize import REPO, code_version, featurize, load_rows
+from experiments.featurize import REPO, code_version, featurize, load_rows, split_path
 
 DECIDED = ("correct", "incorrect", "flawed_reasoning")
 ERROR_VERDICTS = ("incorrect", "flawed_reasoning")
@@ -122,6 +123,8 @@ def evaluate(split: str, n_boot: int = 1000) -> dict:
         by_subset[row["family"]].append(i)
     result = {
         "split": split,
+        # The teacher splits grow as labels arrive: the data hash says which version a frozen result scored.
+        "data_sha256": hashlib.sha256(split_path(split).read_bytes()).hexdigest()[:12],
         "model_version": model.version,
         "verifier_code_version": code_version(),
         "thresholds": dict(zip(("warn", "block"), thresholds_for(None), strict=True)),
@@ -160,15 +163,19 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test",
                                                               "trig_dev", "trig_test", "cond_dev", "cond_test", "matrix_dev",
-                                                              "matrix_test", "identity_dev", "identity_test"])
+                                                              "matrix_test", "identity_dev", "identity_test", "teacher_dev",
+                                                              "teacher_test"])
     parser.add_argument("--freeze", metavar="TAG", help="write a frozen, never-overwritten result file")
     parser.add_argument("--n-boot", type=int, default=1000)
     args = parser.parse_args()
+    if not split_path(args.split).exists():
+        hint = " (labels are collected with `python -m experiments.teacher`, see docs/teacher_study.md)" if args.split.startswith("teacher") else ""
+        raise SystemExit(f"{split_path(args.split)} does not exist{hint}")
     res = evaluate(args.split, args.n_boot)
     print_summary(res)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     prefix = {"pb": "processbench", "ineq": "inequality", "value": "value", "trig": "trig", "cond": "conditions", "matrix": "matrix",
-              "identity": "identity"}[args.split.split("_")[0]]
+              "identity": "identity", "teacher": "teacher"}[args.split.split("_")[0]]
     (RESULTS_DIR / f"{prefix}_{args.split}.json").write_text(json.dumps(res, indent=1) + "\n")
     if args.freeze:
         path = RESULTS_DIR / f"{prefix}_{args.split}_{args.freeze}.json"

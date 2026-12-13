@@ -3,7 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–11 and 15–17 are done (latest release v1.8.0). 12–14 need money or people. Results are in [docs/results.md](docs/results.md).
+**Status:** Phases 0–11 and 15–17 are done (latest release v1.9.0). Phase 12's tooling is done; its labels need teachers. 13–14 need a paid API. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
 |---|---|---|
@@ -19,7 +19,7 @@ the audit found. Phases are ordered so that each one gives the next a trustworth
 | 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
 | 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
 | 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
-| 12 | Teacher-labelled real tutor answers | needs people |
+| 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); labels need teachers |
 | 13 | Word problems via LLM formalization | needs paid API |
 | 14 | LLM-as-judge baseline and hybrid | needs paid API |
 | 15 | Matrices and proofs | done (release v1.7.0) |
@@ -229,10 +229,24 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
 - [x] Two generated evaluation sets (`data/trig/`, `data/conditions/`), dev fixed until perfect, test scored
       once. ProcessBench dev: coverage 11.0% → 11.7%, wrong solutions blocked 13.0% → 13.5%, no false alarm
 
-## Phase 12: Teacher-labelled real tutor answers (needs people)
+## Phase 12: Teacher-labelled real tutor answers (tooling done in v1.9.0; labels need teachers)
 
+Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
+
+- [x] Collect answers: import tutor logs (CSV, JSONL, JSON), or generate them with any OpenAI-compatible
+      server (a local Ollama model costs nothing); contact details removed, names redacted from a list,
+      duplicates dropped, kept in git-ignored `data/teacher/`
+- [x] Per-teacher batches with overlap (each answer to 2+ teachers, balanced load) that never carry the
+      system's verdict
+- [x] "Label" tab: blind labelling (correct / wrong answer / right answer with a wrong step / not sure, plus
+      the first wrong step), keyboard shortcuts, progress kept in the browser, JSONL export; no API calls
+- [x] Agreement: Krippendorff's alpha (checked against Krippendorff's published example), Cohen's kappa
+      per pair, first-wrong-step agreement; anonymized report
+- [x] Gold labels by agreement or majority, an adjudication queue for the rest, a 30/70 dev/test split by
+      problem; the splits use the ProcessBench format, so `eval_processbench` and `streaming_eval` run on
+      them, and `retrain_from_feedback --teacher-dev` trains on dev only
 - [ ] A few hundred answers from the tutor model actually deployed, labelled by teachers, as the first
-      non-synthetic test set; the feedback endpoint and `make retrain` collect it
+      non-synthetic test set (needs teachers)
 - [ ] Later at scale (GSM8K / MATH subsets), with inter-annotator agreement
 
 ## Phase 13: Word problems via LLM formalization (needs paid API)

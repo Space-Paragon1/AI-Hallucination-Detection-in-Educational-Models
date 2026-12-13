@@ -253,6 +253,7 @@ kbd {
   font-size: 0.75rem;
   color: var(--text-2);
 }
+input[type="text"],
 textarea,
 select {
   font: inherit;
@@ -1076,4 +1077,98 @@ button.bar-hit {
 }
 .live .verdict .btn {
   margin-top: 8px;
+}
+
+/* Teacher labelling (phase 12) */
+.label-view h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.label-view input[aria-invalid="true"] {
+  border-color: var(--critical);
+}
+.label-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.label-head progress {
+  flex: 0 1 200px;
+  accent-color: var(--accent);
+}
+.label-setup {
+  align-items: flex-end;
+  margin-top: 12px;
+}
+.label-question {
+  margin: 12px 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.label-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.label-choices .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75em;
+  opacity: 0.7;
+  text-align: center;
+}
+.label-hint {
+  min-height: 1.4em;
+}
+.label-steps {
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.label-step {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.label-step:disabled {
+  cursor: default;
+}
+.label-step:hover:not(:disabled) {
+  border-color: var(--critical);
+}
+.label-step[aria-pressed="true"] {
+  border-color: var(--critical);
+  border-left-width: 4px;
+  background: var(--critical-bg);
+}
+.label-step-n {
+  color: var(--text-2);
+  font-size: 0.85em;
+  padding-top: 2px;
+}
+.label-step-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

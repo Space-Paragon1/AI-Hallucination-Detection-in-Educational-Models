@@ -56,25 +56,25 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | **v1.8.0** |
-|---|---|---|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | v1.8.0 | **v1.9.0** |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | 87.0% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.8.0) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.9.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
 is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all). v1.6.0 (the class report) gives the
 same aggregate on every frozen test split. v1.7.0 (matrices and proofs) decides one more ProcessBench test
 solution, correctly as wrong (168 of 1,598 wrong solutions blocked, 167 before); the rounded figures do not
-change, and the other frozen test splits are identical. v1.8.0 (streaming) changes no verdict: every frozen
-test aggregate is identical to v1.7.0.
+change, and the other frozen test splits are identical. v1.8.0 (streaming) and v1.9.0 (teacher labelling) change no
+verdict: every frozen test aggregate is identical to v1.7.0.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -136,6 +136,18 @@ can be stopped and redone before the student sees anything ([API](#streaming)). 
 [docs/results.md](docs/results.md#streaming-verification).
 
 ![Live check: the tutor is stopped at a wrong expansion, after 68% of its answer was written](docs/assets/ui-live-check.png)
+
+### Teacher-labelled real answers: ready for labels, none collected yet
+
+Every figure above comes from generated answers or from competition solutions labelled by researchers.
+v1.9.0 adds what is needed to measure the system on the answers that matter, those of the tutor model
+actually deployed, judged by teachers: import from tutor logs (or generation with a free local model),
+blind per-teacher batches, a **Label** tab, inter-annotator agreement (Krippendorff's alpha, Cohen's
+kappa), adjudication, and a held-out split that the existing evaluators score. No teacher labels exist
+yet, so no result from this set is reported. Protocol and guide for teachers:
+[docs/teacher_study.md](docs/teacher_study.md).
+
+![Label tab: a teacher marks an answer wrong and clicks its first wrong step; the system's verdict is never shown](docs/assets/ui-label.png)
 
 ## Quick start
 
@@ -299,6 +311,7 @@ make eval-trig   # regenerate the trigonometric-equation set and score its dev s
 make eval-cond   # regenerate the systems / integer-conditions set and score its dev split
 make eval-matrix # regenerate the matrix set and score its dev split
 make eval-identity # regenerate the proofs-of-identities set and score its dev split
+make eval-teacher  # build the teacher-labelled splits from data/teacher/labels and score dev
 ```
 
 Every step is deterministic: seeded generation, and caches keyed by a hash of the verifier code. The
@@ -320,9 +333,11 @@ data/conditions/    systems and integer-conditions evaluation set (generated; de
 data/matrices/      matrix evaluation set (generated; dev and test)
 data/identities/    proofs-of-identities evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
+data/teacher/       real tutor answers and teachers' labels (local only, not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback
 experiments/external/  ProcessBench conversion; held-out evaluation of ProcessBench and the generated sets
-frontend/           React + Vite reviewer console (single, batch, class report, history, feedback)
+experiments/teacher/   teacher labelling: import, batches, agreement, gold splits
+frontend/           React + Vite reviewer console (single, live check, batch, class report, label, history)
 docs/               results, architecture, datasheet, model card, technical report
 tests/              pytest suite (parser security, verifiers, API, runner, benchmark gate)
 ```
@@ -345,7 +360,7 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
   tone, a stated final answer) may rank tutor answers differently; check the order on your own data
   before relying on it. The score only orders review; it never allows or blocks an unverified answer.
 - **Evaluation data**: HG-Bench is generated and ProcessBench is competition math, not tutoring. The
-  next step is teacher-labelled answers from the tutor model actually deployed. The feedback endpoint and
-  `make retrain` exist for that.
+  next step is teacher-labelled answers from the tutor model actually deployed; the tooling for it is in
+  place ([docs/teacher_study.md](docs/teacher_study.md)), the labels are not.
 - **Extraction heuristics**: an unusually phrased final answer can be missed. This yields `unverified`
   (review), never a false `correct`.

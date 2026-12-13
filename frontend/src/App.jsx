@@ -4,6 +4,7 @@ import AnswerForm from "./components/AnswerForm.jsx";
 import BatchView from "./components/BatchView.jsx";
 import ClassReport from "./components/ClassReport.jsx";
 import HistoryPanel from "./components/HistoryPanel.jsx";
+import LabelView from "./components/LabelView.jsx";
 import LiveCheck from "./components/LiveCheck.jsx";
 import ResultView from "./components/ResultView.jsx";
 import { download, toCSV } from "./lib/csv.js";
@@ -166,6 +167,7 @@ export default function App() {
               ["live", "Live check"],
               ["batch", "Batch"],
               ["report", "Class report"],
+              ["label", "Label"],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -211,6 +213,9 @@ export default function App() {
           </div>
           <div id="panel-report" role="tabpanel" aria-labelledby="tab-report" hidden={tab !== "report"}>
             {tab === "report" && <ClassReport history={history} maxItems={meta?.limits?.max_report_items || 500} onOpen={openFromReport} />}
+          </div>
+          <div id="panel-label" role="tabpanel" aria-labelledby="tab-label" hidden={tab !== "label"}>
+            {tab === "label" && <LabelView />}
           </div>
         </main>
       </div>

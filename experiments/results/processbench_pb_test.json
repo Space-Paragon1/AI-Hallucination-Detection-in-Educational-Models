@@ -1,6 +1,7 @@
 {
  "split": "pb_test",
- "model_version": "1.8.0+f766fa866c0d",
+ "data_sha256": "3793c6b22db2",
+ "model_version": "1.9.0+f766fa866c0d",
  "verifier_code_version": "f766fa866c0d",
  "thresholds": {
   "warn": 0.4,

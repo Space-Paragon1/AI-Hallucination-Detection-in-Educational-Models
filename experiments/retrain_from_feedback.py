@@ -10,7 +10,10 @@
    write a **candidate** model. Its dev and challenge metrics are printed next to the current
    model's; ``--promote`` replaces the deployed model only when the candidate is no worse.
 
-Run: ``python -m experiments.retrain_from_feedback [--feedback PATH] [--promote]``
+``--teacher-dev`` adds the gold labels of the teacher-labelled dev split (roadmap phase 12). The teacher
+test split is never used here.
+
+Run: ``python -m experiments.retrain_from_feedback [--feedback PATH] [--teacher-dev] [--promote]``
 """
 
 from __future__ import annotations
@@ -47,6 +50,19 @@ def load_feedback(path: Path) -> list[dict]:
                 continue
             latest[key] = rec
     return list(latest.values())
+
+
+def load_teacher_dev(path: Path | None = None) -> list[dict]:
+    """Teacher gold labels (dev only) in the feedback format."""
+    from experiments.featurize import split_path
+
+    path = path or split_path("teacher_dev")
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    return [{"id": r["id"], "question": r["question"], "model_answer": r["model_answer"],
+             "user_label_hallucinated": int(r["label_hallucinated"]), "notes": f"teacher gold: {r['error_type']}"} for r in rows]
 
 
 def featurize_feedback(rows: list[dict]) -> list[dict]:
@@ -90,11 +106,16 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--feedback", type=Path, default=get_settings().feedback_path)
     parser.add_argument("--weight", type=float, default=3.0, help="sample weight of a feedback label vs. a synthetic one")
+    parser.add_argument("--teacher-dev", action="store_true", help="also train on the teacher-labelled dev split")
     parser.add_argument("--promote", action="store_true", help="replace the deployed model if the candidate is no worse")
     args = parser.parse_args()
 
     rows = load_feedback(args.feedback)
     print(f"{len(rows)} unique feedback labels in {args.feedback}")
+    if args.teacher_dev:
+        teacher = load_teacher_dev()
+        print(f"{len(teacher)} gold labels from the teacher dev split")
+        rows += teacher
     if not rows:
         print("Nothing to do. Collect labels with POST /v1/feedback (the UI's 'Was this right?' buttons).")
         return

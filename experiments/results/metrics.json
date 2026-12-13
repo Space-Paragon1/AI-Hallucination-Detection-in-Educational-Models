@@ -1,5 +1,5 @@
 {
- "model_version": "1.8.0+f766fa866c0d",
+ "model_version": "1.9.0+f766fa866c0d",
  "systems": [
   "legacy_v02",
   "text_only",
@@ -2455,9 +2455,9 @@
  },
  "api_latency": {
   "n": 300,
-  "p50_ms": 9.262396022677422,
-  "p95_ms": 21.214962186058987,
-  "p99_ms": 26.215440460946347,
+  "p50_ms": 9.154791536275297,
+  "p95_ms": 21.267554856603972,
+  "p99_ms": 27.493960222927825,
   "machine": "Darwin arm64, 8 CPUs, Python 3.12.16",
   "note": "sequential single requests via TestClient after 20 warm-up requests; process-mode verification, 2 workers"
  }

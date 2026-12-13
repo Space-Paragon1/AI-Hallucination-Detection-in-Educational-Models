@@ -345,6 +345,9 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.9.0": "Teacher labelling (roadmap phase 12): import or generate real tutor answers, blind per-teacher "
+    "batches, a Label tab, inter-annotator agreement, adjudication and teacher_dev/teacher_test splits; no labels "
+    "collected yet (no verdict changes)",
     "1.8.0": "Streaming verification: POST /v1/score/partial and the /v1/stream WebSocket check each step as "
     "soon as it is complete and recommend stopping the generation at a confirmed wrong step; a Live check tab "
     "(no verdict changes)",
@@ -666,6 +669,37 @@ def load_streaming() -> list[tuple[str, str, dict]]:
     return out
 
 
+def teacher_section(runs: list[tuple[str, dict]]) -> list[str]:
+    """Real tutor answers labelled by teachers (docs/teacher_study.md); shown once a frozen test run exists."""
+    if not runs:
+        return []
+    lines = [
+        "## Real tutor answers labelled by teachers",
+        "",
+        "Answers from a deployed tutor model, each labelled blind by two or more teachers; gold by agreement or",
+        "adjudication (protocol: [teacher_study.md](teacher_study.md)). The split grows as labels arrive, so each",
+        "frozen run names the version of the split it scored; compare releases only on the same version.",
+        "",
+        "| Release | Split version | n | Wrong | Error verdicts that are right | Correct blocked | Wrong blocked "
+        "| Decided | AUROC |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for version, res in runs:
+        o = res["overall"]
+        auroc = "n/a" if o.get("auroc") is None else f"{o['auroc']:.3f}"
+        lines.append(f"| v{version} | `{res.get('data_sha256', '—')}` | {o['n']} | {_pct(o['error_rate'])} | "
+                     f"{_pct(o['precision_error_verdict'])} | {_pct(o['blocked_correct'])} | {_pct(o['blocked_error'])} | "
+                     f"{_pct(o['coverage'])} | {auroc} |")
+    agreement = RESULTS / "teacher_agreement.json"
+    if agreement.exists():
+        ag = json.loads(agreement.read_text())["agreement"]
+        alpha = ag["wrong_vs_right"]["alpha"]
+        lines += ["", f"Teacher agreement (wrong vs right) at the last build: Krippendorff's alpha "
+                      f"{'n/a' if alpha is None else f'{alpha:.3f}'} over {ag['items_with_2plus_labels']} answers with two "
+                      f"or more labels, from {ag['annotators']} teachers."]
+    return [*lines, ""]
+
+
 def streaming_section(runs: list[tuple[str, str, dict]]) -> list[str]:
     if not runs:
         return []
@@ -726,6 +760,7 @@ def render(
     matrix: list[tuple[str, dict]] | None = None,
     identity: list[tuple[str, dict]] | None = None,
     streaming: list[tuple[str, str, dict]] | None = None,
+    teacher: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -864,6 +899,7 @@ def render(
     lines += matrix_section(matrix or [])
     lines += identity_section(identity or [])
     lines += streaming_section(streaming or [])
+    lines += teacher_section(teacher or [])
     lines += [
         "",
         "## Threats to validity",
@@ -901,6 +937,7 @@ def main() -> None:
             frozen, current, train_m, load_processbench(), load_inequality(), load_value(),
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
             load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
+            load_frozen("teacher", "teacher_test"),
         ),
         encoding="utf-8",
     )

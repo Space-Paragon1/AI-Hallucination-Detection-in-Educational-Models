@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.8.0*
+*Technical report, v1.9.0*
 
 ## Abstract
 
@@ -451,8 +451,10 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
 - **Synthetic evaluation.** The benchmark's error model was written by the same developers as the
   verifiers. Production tutor errors include misreadings, unit mistakes and word-problem reasoning,
   none of which HG-Bench contains. The most valuable next step is a teacher-labelled sample of real
-  tutor outputs. The feedback endpoint and the retraining script, which separates verifier/teacher
-  disagreements for triage, exist to collect it.
+  tutor outputs. v1.9.0 provides the whole pipeline for it ([teacher_study.md](teacher_study.md)): import
+  or generation of answers, blind batches with two teachers per answer, a labelling tab, agreement
+  (Krippendorff's alpha, Cohen's kappa), adjudication, and a held-out split the existing evaluators score.
+  What it cannot provide is the teachers: no labels have been collected, so this limitation stands.
 - **Scope.** Word problems need semantic parsing of the question. A promising extension is an LLM that
   translates the problem into a formal specification, which the existing verifiers then check, so the
   LLM is never trusted to *judge* correctness itself. Counting with conditions, trigonometric equations

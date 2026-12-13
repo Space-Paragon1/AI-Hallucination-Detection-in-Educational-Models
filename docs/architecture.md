@@ -124,6 +124,11 @@ only whitelisted node types, and that no side effect occurs.
   history; stat tiles, ranked bar charts of kinds of mistake and mistakes by topic (one hue, value at the
   bar end, details on hover and keyboard focus, a table view for each), examples per kind that open in the
   single-answer view, per-student and per-assignment tables, a review queue, and CSV/JSON export;
+- **live check**: replays an answer as a tutor would stream it, checks each complete step through
+  `/v1/score/partial`, and stops at a confirmed wrong step;
+- **label** (roadmap phase 12): teachers label batches of real tutor answers blind (no API call, no
+  verdict shown); progress stays in the browser and labels are exported as JSONL for
+  `python -m experiments.teacher build` ([teacher_study.md](teacher_study.md));
 - **history** kept in `localStorage`, exportable as CSV or JSON;
 - **feedback** buttons that call `/v1/feedback`;
 - **deep links**: `?q=…&a=…&level=…` re-runs a check.
