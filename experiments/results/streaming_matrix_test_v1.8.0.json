@@ -1,0 +1,81 @@
+{
+ "split": "matrix_test",
+ "seconds": 4.3,
+ "overall": {
+  "n": 913,
+  "n_hallucinated": 433,
+  "n_correct": 480,
+  "final_catch": 1.0,
+  "timeouts": 0,
+  "early_catch": 0.3695150115473441,
+  "seen_at_alert": 0.7068062827225131,
+  "false_alert": 0.0,
+  "alert_agrees": 1.0,
+  "early_catch_any": 0.5473441108545035,
+  "seen_at_alert_any": 0.631578947368421,
+  "false_alert_any": 0.0,
+  "alert_agrees_any": 1.0
+ },
+ "subsets": {
+  "mat_det": {
+   "n": 236,
+   "n_hallucinated": 116,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.5775862068965517,
+   "seen_at_alert": 0.703125,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.6637931034482759,
+   "seen_at_alert_any": 0.47244094488188976,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "mat_inverse": {
+   "n": 222,
+   "n_hallucinated": 102,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.20588235294117646,
+   "seen_at_alert": 0.7278911564625851,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.5294117647058824,
+   "seen_at_alert_any": 0.6622877418264763,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "mat_misc": {
+   "n": 229,
+   "n_hallucinated": 109,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.13761467889908258,
+   "seen_at_alert": 0.6634615384615384,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.3577981651376147,
+   "seen_at_alert_any": 0.6574074074074074,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "mat_product": {
+   "n": 226,
+   "n_hallucinated": 106,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.5377358490566038,
+   "seen_at_alert": 0.7081545064377682,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.6320754716981132,
+   "seen_at_alert_any": 0.6431718061674009,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  }
+ }
+}

@@ -345,6 +345,9 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.8.0": "Streaming verification: POST /v1/score/partial and the /v1/stream WebSocket check each step as "
+    "soon as it is complete and recommend stopping the generation at a confirmed wrong step; a Live check tab "
+    "(no verdict changes)",
     "1.7.0": "Matrices (products, determinants, inverses, transposes, traces, powers, linear combinations, "
     "eigenvalues; undefined products and singular inverses) with named misconceptions; proofs of identities "
     "(every link must be an identity and the chain must join the two sides; slips such as a power of a sum are named "
@@ -640,6 +643,77 @@ def identity_section(runs: list[tuple[str, dict]]) -> list[str]:
     )
 
 
+STREAMING_SPLITS = [
+    ("test", "HG-Bench test"),
+    ("test_ood", "HG-Bench test-OOD"),
+    ("pb_test", "ProcessBench test"),
+    ("ineq_test", "Inequalities"),
+    ("value_test", "Value problems"),
+    ("trig_test", "Trigonometric equations"),
+    ("cond_test", "Systems, integer conditions"),
+    ("matrix_test", "Matrices"),
+    ("identity_test", "Proofs of identities"),
+]
+
+
+def load_streaming() -> list[tuple[str, str, dict]]:
+    """The latest frozen streaming run of each held-out split: (label, version, result)."""
+    out = []
+    for split, label in STREAMING_SPLITS:
+        runs = load_frozen("streaming", split)
+        if runs:
+            out.append((label, runs[-1][0], runs[-1][1]))
+    return out
+
+
+def streaming_section(runs: list[tuple[str, str, dict]]) -> list[str]:
+    if not runs:
+        return []
+    first = min(v for _, v, _ in runs)
+    lines = [
+        "## Streaming verification",
+        "",
+        f"Added in v{first}. A tutor model writes its answer token by token. `POST /v1/score/partial` and the",
+        "`/v1/stream` WebSocket check every step as soon as it is complete (a line break, sentence end, arrow or",
+        "semicolon follows it and no bracket or `$` is open) and run only the step checks, because the last step",
+        "written so far is not the answer. An alert is *confirmed* once a later step is complete; in a paragraph",
+        "that substitutes or checks values, only once that paragraph has closed, because a false equation there is",
+        "often written down to be rejected (\"2 + 1 = 1 (False)\"). A confirmed alert recommends stopping the",
+        "generation. The finished answer is scored as before, so no verdict changes.",
+        "",
+        "Each held-out answer was replayed one complete step at a time (`experiments/streaming_eval.py`). *Caught",
+        "early*: wrong answers with a confirmed alert before they are finished; *caught at the end*: wrong answers",
+        "whose finished verdict is `incorrect` or `flawed_reasoning`; *written*: median share of the answer written",
+        "when the alert fired; *false alerts*: correct answers with a confirmed alert; *agree*: confirmed alerts",
+        "whose finished answer is also judged wrong. The last two columns use provisional (unconfirmed) alerts.",
+        "",
+        "| Held-out split | n | Caught at the end | Caught early | Written | False alerts | Agree "
+        "| Caught early (provisional) | False alerts (provisional) |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for label, _, run in runs:
+        o = run["overall"]
+        lines.append(
+            f"| {label} | {o['n']} | {_pct(o['final_catch'])} | {_pct(o['early_catch'])} | "
+            f"{_pct(o['seen_at_alert']) if o['seen_at_alert'] is not None else '—'} | {_pct(o['false_alert'])} | "
+            f"{_pct(o['alert_agrees']) if o['alert_agrees'] is not None else '—'} | {_pct(o['early_catch_any'])} | "
+            f"{_pct(o['false_alert_any'])} |"
+        )
+    lines += [
+        "",
+        "Errors in the final statement only (a right derivation copied out wrongly, a wrong last line) can be",
+        "caught only at the end, which is why early catches are lower than final ones. On dev, confirmation",
+        "removed the one false alert that provisional alerts raised on ProcessBench (a value substituted to be",
+        "rejected), at the cost of catching some generated errors later. On ProcessBench test, 20 of 841",
+        "correct solutions (2.4%) got a confirmed alert; every one of them is also blocked when finished (the",
+        "finished verdict blocks 3.0% of correct solutions), so streaming adds no false alarm of its own, it",
+        "raises the existing ones earlier. Three ProcessBench test answers timed out in the replay (60 s each) and",
+        "count as not caught, which is why its *caught at the end* is 167 of 1,598 here and 168 in the table above.",
+        "",
+    ]
+    return lines
+
+
 def render(
     frozen: dict,
     current: dict,
@@ -651,6 +725,7 @@ def render(
     cond: list[tuple[str, dict]] | None = None,
     matrix: list[tuple[str, dict]] | None = None,
     identity: list[tuple[str, dict]] | None = None,
+    streaming: list[tuple[str, str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -788,6 +863,7 @@ def render(
     lines += cond_section(cond or [])
     lines += matrix_section(matrix or [])
     lines += identity_section(identity or [])
+    lines += streaming_section(streaming or [])
     lines += [
         "",
         "## Threats to validity",
@@ -824,7 +900,7 @@ def main() -> None:
         render(
             frozen, current, train_m, load_processbench(), load_inequality(), load_value(),
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
-            load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"),
+            load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
         ),
         encoding="utf-8",
     )

@@ -1014,3 +1014,66 @@ button.bar-hit {
     color: #6aabf1;
   }
 }
+
+/* Live check: an answer replayed as it is written */
+.live h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.live-controls {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+}
+.live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.live-text {
+  min-height: 6.5em;
+  margin: 0 0 6px;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-2);
+}
+.live-checked {
+  color: var(--text-1);
+}
+.live-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: live-blink 1s steps(1) infinite;
+}
+@keyframes live-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-caret {
+    animation: none;
+  }
+}
+.live .verdict,
+.live-final {
+  margin: 12px 0;
+}
+.live-final {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.live .verdict .btn {
+  margin-top: 8px;
+}

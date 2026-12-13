@@ -73,6 +73,42 @@ class ScoreResponse(BaseModel):
     request_id: str | None = None
 
 
+class PartialRequest(BaseModel):
+    """The text a tutor model has produced so far (streaming verification)."""
+
+    question: str = Field(..., min_length=1, description="The math question posed to the tutor model.")
+    partial_answer: str = Field("", description="Everything the tutor model has written so far.")
+    student_level: str | None = Field(None, description="Used for the final score once `done` is true.")
+    done: bool = Field(False, description="True when the answer is finished: the full score is returned.")
+
+
+class AlertOut(BaseModel):
+    step: int
+    text: str
+    message: str
+    check: Literal["step", "arithmetic"]
+    confirmed: bool = Field(
+        ..., description="A later step is complete (and, in a paragraph that checks values, the paragraph has closed)."
+    )
+    categories: list[str] = Field(default_factory=list)
+
+
+class PartialResponse(BaseModel):
+    done: bool
+    recommendation: Literal["continue", "stop", "finished"] = Field(
+        ...,
+        description="`stop`: a confirmed alert, so the finished answer will at least have invalid reasoning; "
+        "`finished`: `done` was true and `score` holds the full result.",
+    )
+    checked_chars: int = Field(..., description="Length of the prefix made of complete steps that was checked.")
+    problem: ProblemOut
+    steps: list[StepOut]
+    alerts: list[AlertOut]
+    score: ScoreResponse | None = None
+    latency_ms: float
+    request_id: str | None = None
+
+
 class BatchItem(ScoreRequest):
     id: str | None = None
 

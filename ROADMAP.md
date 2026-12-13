@@ -3,8 +3,7 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–11, 15 and 16 are done (latest release v1.7.0). 12–14 need money or people; 17 is
-later. Results are in [docs/results.md](docs/results.md).
+**Status:** Phases 0–11 and 15–17 are done (latest release v1.8.0). 12–14 need money or people. Results are in [docs/results.md](docs/results.md).
 
 | Phase | Name | Status |
 |---|---|---|
@@ -25,7 +24,7 @@ later. Results are in [docs/results.md](docs/results.md).
 | 14 | LLM-as-judge baseline and hybrid | needs paid API |
 | 15 | Matrices and proofs | done (release v1.7.0) |
 | 16 | Teacher dashboard | done (release v1.6.0) |
-| 17 | Streaming verification | later |
+| 17 | Streaming verification | done (release v1.8.0) |
 
 ## Audit of v0.2: what was actually wrong
 
@@ -280,6 +279,19 @@ kind applies, so no existing verdict changes, and it has its own scope gate.
       differentiation step), and the rest to "wrong final answer" or "invalid step"
 - [x] Found while building it: a general solution written "…, k an integer" (no parentheses) was not read
 
-## Phase 17: Streaming verification (later)
+## Phase 17: Streaming verification (done, release v1.8.0)
 
-- [ ] Verify step by step while the tutor's answer is still being written
+- [x] Verify step by step while the tutor's answer is still being written: `core/streaming.py` checks the
+      complete steps of a partial answer (a step ends at a line break, sentence end, arrow or semicolon with
+      no bracket, `$` or LaTeX environment open) and runs only the step checks; lost roots wait for the
+      final answer
+- [x] Provisional and confirmed alerts: confirmed once a later step is complete, and in a paragraph that
+      substitutes or checks values only once the paragraph has closed (on ProcessBench dev this removed the
+      only false alert, a value substituted in order to be rejected)
+- [x] `POST /v1/score/partial` (stateless, `recommendation: continue | stop | finished`) and the
+      `/v1/stream` WebSocket (start, chunks, end → progress messages and a final score); nginx and the Vite
+      dev server proxy WebSockets
+- [x] "Live check" tab: replays an answer as it is written, shows each step as it is checked, and stops
+      the tutor at a confirmed error
+- [x] `experiments/streaming_eval.py`: replays every answer step by step and measures early catches,
+      the share written at the alert, false alerts and agreement with the finished verdict

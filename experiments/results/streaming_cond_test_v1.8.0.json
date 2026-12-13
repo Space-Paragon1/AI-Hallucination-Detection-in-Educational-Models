@@ -1,0 +1,81 @@
+{
+ "split": "cond_test",
+ "seconds": 79.5,
+ "overall": {
+  "n": 954,
+  "n_hallucinated": 474,
+  "n_correct": 480,
+  "final_catch": 0.9978902953586498,
+  "timeouts": 0,
+  "early_catch": 0.2911392405063291,
+  "seen_at_alert": 0.6181175595238095,
+  "false_alert": 0.0,
+  "alert_agrees": 1.0,
+  "early_catch_any": 0.3227848101265823,
+  "seen_at_alert_any": 0.40336134453781514,
+  "false_alert_any": 0.0,
+  "alert_agrees_any": 1.0
+ },
+ "subsets": {
+  "ineq_system": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 0.9916666666666667,
+   "timeouts": 0,
+   "early_catch": 0.225,
+   "seen_at_alert": 0.48148148148148145,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.325,
+   "seen_at_alert_any": 0.43209876543209874,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "int_count": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.2916666666666667,
+   "seen_at_alert": 0.7722772277227723,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.2916666666666667,
+   "seen_at_alert_any": 0.3945578231292517,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "int_extreme": {
+   "n": 234,
+   "n_hallucinated": 114,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.2894736842105263,
+   "seen_at_alert": 0.5888888888888889,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.3157894736842105,
+   "seen_at_alert_any": 0.42078853046594983,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "int_sum": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.35833333333333334,
+   "seen_at_alert": 0.6890756302521008,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.35833333333333334,
+   "seen_at_alert_any": 0.3710691823899371,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  }
+ }
+}

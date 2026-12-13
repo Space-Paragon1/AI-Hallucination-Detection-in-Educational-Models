@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.7.0*
+*Technical report, v1.8.0*
 
 ## Abstract
 
@@ -401,7 +401,46 @@ solution is decided, as wrong, which its label confirms (168 of 1,598 wrong solu
 v1.6.0); the other frozen test splits are identical. These are specification tests, not
 accuracy estimates.
 
-## 13. Limitations and next steps
+## 13. Streaming verification
+
+Tutor models stream their answers, and the cheapest moment to catch a wrong step is before the answer is
+finished: the generation can be stopped and redone before the student has read anything. Streaming
+verification checks each step as soon as it is complete. A step is complete when a line break, a sentence
+end followed by whitespace (so a decimal point that is still being written does not end it), an arrow or a
+semicolon follows it, and no bracket, `$` or LaTeX environment is open (a matrix written over several lines
+is checked only once it is closed). On that prefix only the step checks run: the last step written so far
+is not the final answer, and a step that keeps one root of two is only an error if the final answer also
+misses the other, so lost roots wait for the end. The finished answer is scored by the unchanged pipeline,
+so no verdict can change.
+
+The difficulty is that a line can be withdrawn after it is written. "x = 8. That's not right, ..." and,
+on real solutions, substitutions such as "2 + √(3 − 2) = 3 − 2, 2 + 1 = 1 (False)", where the false
+equation is written down in order to reject the candidate. An alert is therefore *provisional* until a later
+step is complete, and in a paragraph that substitutes or checks values until that paragraph has closed. On
+ProcessBench dev, provisional alerts raised one false alarm on a correct solution (exactly that
+substitution); confirmed alerts raised none, and every confirmed alert agreed with the finished verdict.
+The price is that an error in the second-to-last step is confirmed only when the answer ends.
+
+| Held-out split | Wrong answers caught at the end | Caught early | Share written at the alert (median) | Correct answers with an alert |
+|---|---|---|---|---|
+| HG-Bench test | 100.0% | 45.3% | 69.6% | 0.0% |
+| HG-Bench test-OOD | 100.0% | 39.5% | 59.8% | 0.0% |
+| ProcessBench test | 10.5% | 8.6% | 78.7% | 2.4% |
+| Generated sets (inequalities to identities) | 98.4–100% | 17.0–68.9% | 61.8–71.4% | 0.0% |
+
+On ProcessBench test, about four in five of the wrong solutions the system catches at all are caught
+before the solution is finished. The 2.4% of correct solutions with a confirmed alert (20 of 841) are all
+solutions that the finished verdict blocks as well (it blocks 3.0%): streaming adds no false alarm of its
+own, it raises the existing ones earlier; on ProcessBench dev there were none. Every confirmed alert on
+every held-out split agreed with the finished verdict. Errors that live only in the final statement can be
+caught only at the end, which is why early catches are lower than final ones on the generated sets.
+Full table: [results.md](results.md#streaming-verification).
+
+`POST /v1/score/partial` is stateless (a client sends the text so far, for example at every line break),
+and the `/v1/stream` WebSocket keeps the text on the server and sends a progress message only when a chunk
+completes a step. Each check runs in the same time-boxed worker pool as a full analysis.
+
+## 14. Limitations and next steps
 
 - **Coverage of real solutions.** On ProcessBench the verifiers decide 10.5% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step

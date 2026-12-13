@@ -19,6 +19,7 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from concurrent.futures.process import BrokenProcessPool
 
 from backend.app.core.analysis import Analysis, analyze, timeout_analysis
+from backend.app.core.streaming import PartialAnalysis, analyze_partial
 
 logger = logging.getLogger(__name__)
 
@@ -89,31 +90,46 @@ class AnalysisRunner:
         return self.run_many([(question, answer)])[0]
 
     def run_many(self, items: list[tuple[str, str]]) -> list[Analysis]:
+        return self.call_many(analyze, items, lambda q, a, reason: timeout_analysis(q, a, self.timeout_s, reason))
+
+    def run_partial(self, question: str, text: str, done: bool = False) -> PartialAnalysis:
+        """Streaming check of a partial answer (``core/streaming.py``), under the same time limit."""
+        def fallback(q: str, t: str, _done: bool, reason: str) -> PartialAnalysis:
+            if _done:
+                full = timeout_analysis(q, t, self.timeout_s, reason)
+                return PartialAnalysis(full.problem_kind, full.problem_summary, len(t), full.steps, [], True, full)
+            return PartialAnalysis("unknown", f"verification {reason}", 0, [], [])
+
+        return self.call_many(analyze_partial, [(question, text, done)], fallback)[0]
+
+    def call_many(self, fn, items: list[tuple], fallback) -> list:
+        """``fn(*item)`` for every item, in worker processes with a deadline; ``fallback(*item, reason)``
+        stands in for an item that timed out or whose worker crashed."""
         if self.mode != "process":
-            return [analyze(q, a) for q, a in items]
+            return [fn(*item) for item in items]
         pool = self._get_pool()
         try:
-            futures: list[Future] = [pool.submit(analyze, q, a) for q, a in items]
+            futures: list[Future] = [pool.submit(fn, *item) for item in items]
         except (BrokenProcessPool, RuntimeError):
             self._restart(pool)
             pool = self._get_pool()
-            futures = [pool.submit(analyze, q, a) for q, a in items]
+            futures = [pool.submit(fn, *item) for item in items]
         # Items run `workers` at a time; give every wave a full timeout.
         waves = math.ceil(len(items) / self.workers)
         deadline = time.monotonic() + self.timeout_s * waves
-        results: list[Analysis] = []
+        results: list = []
         timed_out = False
-        for (q, a), fut in zip(items, futures, strict=True):
+        for item, fut in zip(items, futures, strict=True):
             remaining = max(0.0, deadline - time.monotonic())
             try:
                 results.append(fut.result(timeout=remaining))
             except FuturesTimeout:
                 timed_out = True
                 fut.cancel()
-                results.append(timeout_analysis(q, a, self.timeout_s))
+                results.append(fallback(*item, "timed out"))
             except BrokenProcessPool:
                 timed_out = True
-                results.append(timeout_analysis(q, a, self.timeout_s, reason="worker crashed"))
+                results.append(fallback(*item, "worker crashed"))
         if timed_out:
             self._restart(pool)
         return results

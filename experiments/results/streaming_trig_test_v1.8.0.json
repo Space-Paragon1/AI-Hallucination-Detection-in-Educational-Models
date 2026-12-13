@@ -1,0 +1,66 @@
+{
+ "split": "trig_test",
+ "seconds": 11.7,
+ "overall": {
+  "n": 720,
+  "n_hallucinated": 360,
+  "n_correct": 360,
+  "final_catch": 1.0,
+  "timeouts": 0,
+  "early_catch": 0.175,
+  "seen_at_alert": 0.6679245283018868,
+  "false_alert": 0.0,
+  "alert_agrees": 1.0,
+  "early_catch_any": 0.3472222222222222,
+  "seen_at_alert_any": 0.5052631578947369,
+  "false_alert_any": 0.0,
+  "alert_agrees_any": 1.0
+ },
+ "subsets": {
+  "trig_degrees": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.23333333333333334,
+   "seen_at_alert": 0.661766060326963,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.4083333333333333,
+   "seen_at_alert_any": 0.4790697674418605,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "trig_general": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.06666666666666667,
+   "seen_at_alert": 0.5171370967741935,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.3,
+   "seen_at_alert_any": 0.5483171587858765,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "trig_interval": {
+   "n": 240,
+   "n_hallucinated": 120,
+   "n_correct": 120,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.225,
+   "seen_at_alert": 0.7101449275362319,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.3333333333333333,
+   "seen_at_alert_any": 0.49468085106382975,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  }
+ }
+}

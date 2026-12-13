@@ -3,7 +3,7 @@ import { ACTIONS, STEP_STATUS, VERDICTS, answerRows, featureName, featureValue, 
 import Feedback from "./Feedback.jsx";
 import RiskMeter from "./RiskMeter.jsx";
 
-function VerdictBanner({ result }) {
+export function VerdictBanner({ result }) {
   const action = ACTIONS[result.action];
   return (
     <div className={`verdict tone-${action.tone}`}>

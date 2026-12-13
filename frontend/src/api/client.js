@@ -87,3 +87,11 @@ export function sendFeedback({ question, modelAnswer, studentLevel, hallucinated
     },
   });
 }
+
+export function scorePartial({ question, partialAnswer, studentLevel, done }, signal) {
+  return request("/v1/score/partial", {
+    method: "POST",
+    signal,
+    body: { question, partial_answer: partialAnswer, student_level: studentLevel || null, done: Boolean(done) },
+  });
+}

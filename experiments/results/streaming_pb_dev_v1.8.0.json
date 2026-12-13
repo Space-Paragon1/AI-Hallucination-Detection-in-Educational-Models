@@ -1,0 +1,81 @@
+{
+ "split": "pb_dev",
+ "seconds": 455.2,
+ "overall": {
+  "n": 961,
+  "n_hallucinated": 623,
+  "n_correct": 338,
+  "final_catch": 0.1348314606741573,
+  "timeouts": 0,
+  "early_catch": 0.09470304975922954,
+  "seen_at_alert": 0.7078369905956113,
+  "false_alert": 0.0,
+  "alert_agrees": 1.0,
+  "early_catch_any": 0.11396468699839486,
+  "seen_at_alert_any": 0.7410865874363328,
+  "false_alert_any": 0.0029585798816568047,
+  "alert_agrees_any": 0.9861111111111112
+ },
+ "subsets": {
+  "gsm8k": {
+   "n": 122,
+   "n_hallucinated": 60,
+   "n_correct": 62,
+   "final_catch": 0.08333333333333333,
+   "timeouts": 0,
+   "early_catch": 0.05,
+   "seen_at_alert": 0.6595477386934674,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.08333333333333333,
+   "seen_at_alert_any": 0.6123595505617978,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "math": {
+   "n": 295,
+   "n_hallucinated": 180,
+   "n_correct": 115,
+   "final_catch": 0.19444444444444445,
+   "timeouts": 0,
+   "early_catch": 0.13333333333333333,
+   "seen_at_alert": 0.8132784009601625,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.16111111111111112,
+   "seen_at_alert_any": 0.8116740088105727,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "olympiadbench": {
+   "n": 264,
+   "n_hallucinated": 180,
+   "n_correct": 84,
+   "final_catch": 0.1111111111111111,
+   "timeouts": 0,
+   "early_catch": 0.07777777777777778,
+   "seen_at_alert": 0.8389195769746423,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.09444444444444444,
+   "seen_at_alert_any": 0.8066184074457083,
+   "false_alert_any": 0.011904761904761904,
+   "alert_agrees_any": 0.9444444444444444
+  },
+  "omnimath": {
+   "n": 280,
+   "n_hallucinated": 203,
+   "n_correct": 77,
+   "final_catch": 0.11822660098522167,
+   "timeouts": 0,
+   "early_catch": 0.08866995073891626,
+   "seen_at_alert": 0.4655063860406548,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.09852216748768473,
+   "seen_at_alert_any": 0.5013656126103695,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  }
+ }
+}

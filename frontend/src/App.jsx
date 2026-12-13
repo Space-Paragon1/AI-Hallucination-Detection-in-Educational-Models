@@ -4,6 +4,7 @@ import AnswerForm from "./components/AnswerForm.jsx";
 import BatchView from "./components/BatchView.jsx";
 import ClassReport from "./components/ClassReport.jsx";
 import HistoryPanel from "./components/HistoryPanel.jsx";
+import LiveCheck from "./components/LiveCheck.jsx";
 import ResultView from "./components/ResultView.jsx";
 import { download, toCSV } from "./lib/csv.js";
 import { addToHistory, loadHistory, saveHistory } from "./lib/history.js";
@@ -162,6 +163,7 @@ export default function App() {
           <div className="tabs" role="tablist" aria-label="Mode">
             {[
               ["single", "Check one answer"],
+              ["live", "Live check"],
               ["batch", "Batch"],
               ["report", "Class report"],
             ].map(([key, label]) => (
@@ -188,6 +190,21 @@ export default function App() {
             )}
             {current && !loading && <ResultView result={current.result} input={current.input} onCopyLink={copyLink} />}
             {loading && <div className="card skeleton" aria-hidden="true" />}
+          </div>
+          <div id="panel-live" role="tabpanel" aria-labelledby="tab-live" hidden={tab !== "live"}>
+            {tab === "live" && (
+              <>
+                <AnswerForm value={input} onChange={setInput} loading={false} levels={levels} limits={meta?.limits} />
+                <LiveCheck
+                  key={`${input.question}\u0000${input.modelAnswer}\u0000${input.studentLevel}`}
+                  input={input}
+                  onOpenFull={() => {
+                    setTab("single");
+                    submit(input);
+                  }}
+                />
+              </>
+            )}
           </div>
           <div id="panel-batch" role="tabpanel" aria-labelledby="tab-batch" hidden={tab !== "batch"}>
             {tab === "batch" && <BatchView maxItems={meta?.limits?.max_batch_items || 100} />}

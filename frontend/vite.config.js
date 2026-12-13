@@ -9,7 +9,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/v1": target,
+      "/v1": { target, ws: true }, // ws: the /v1/stream WebSocket
       "/health": target,
       "/docs": target,
       "/openapi.json": target,

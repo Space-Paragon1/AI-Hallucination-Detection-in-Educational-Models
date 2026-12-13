@@ -21,6 +21,7 @@ from backend.app.policy.decision import STUDENT_LEVELS, thresholds_for
 from backend.app.routers.feedback import router as feedback_router
 from backend.app.routers.report import router as report_router
 from backend.app.routers.score import router as score_router
+from backend.app.routers.stream import router as stream_router
 from backend.app.services.scorer import Scorer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -38,6 +39,8 @@ PROBLEM_KINDS = [
     "simplify",
     "value",
     "trig",
+    "matrix",
+    "identity",
 ]
 
 
@@ -104,6 +107,7 @@ def create_app() -> FastAPI:
     app.include_router(score_router)
     app.include_router(feedback_router)
     app.include_router(report_router)
+    app.include_router(stream_router)
 
     @app.get("/health", tags=["ops"])
     def health(request: Request) -> dict:

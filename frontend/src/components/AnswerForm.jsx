@@ -6,7 +6,7 @@ export default function AnswerForm({ value, onChange, onSubmit, loading, levels,
 
   const submit = (e) => {
     e.preventDefault();
-    if (canSubmit) onSubmit();
+    if (canSubmit && onSubmit) onSubmit();
   };
   const onKeyDown = (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit(e);
@@ -66,10 +66,12 @@ export default function AnswerForm({ value, onChange, onSubmit, loading, levels,
             ))}
           </select>
         </label>
-        <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
-          {loading ? "Checking…" : "Check answer"}
-          {!loading && <kbd aria-hidden="true">⌘↵</kbd>}
-        </button>
+        {onSubmit && (
+          <button type="submit" className="btn btn-primary" disabled={!canSubmit}>
+            {loading ? "Checking…" : "Check answer"}
+            {!loading && <kbd aria-hidden="true">⌘↵</kbd>}
+          </button>
+        )}
       </div>
     </form>
   );

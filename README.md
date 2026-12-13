@@ -56,24 +56,25 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | **v1.7.0** |
-|---|---|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | **v1.8.0** |
+|---|---|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.7.0) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.8.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
 is the likely one, not a confirmed one. v1.5.0 also blocks 3 more of the 841 correct solutions (25 in all). v1.6.0 (the class report) gives the
 same aggregate on every frozen test split. v1.7.0 (matrices and proofs) decides one more ProcessBench test
 solution, correctly as wrong (168 of 1,598 wrong solutions blocked, 167 before); the rounded figures do not
-change, and the other frozen test splits are identical.
+change, and the other frozen test splits are identical. v1.8.0 (streaming) changes no verdict: every frozen
+test aggregate is identical to v1.7.0.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -127,6 +128,15 @@ as squaring a sum term by term or writing sin 2x as 2 sin x are named. On two
 new generated sets (913 and 540 held-out answers) every answer is decided and classified correctly. No verdict
 changed on any earlier dev set; on ProcessBench test one more wrong solution is caught. See [docs/results.md](docs/results.md#matrices).
 
+### Streaming: catching a wrong step before the answer is finished
+
+v1.8.0 checks a tutor answer while it is being written. Each step is checked as soon as it is complete,
+and a wrong step that the next step does not withdraw returns `recommendation: "stop"`, so the generation
+can be stopped and redone before the student sees anything ([API](#streaming)). On held-out answers it stops 45% of the wrong HG-Bench answers and 137 of the 167 ProcessBench test errors it catches at all before they are finished, typically with 60–80% of the answer written; every confirmed alert agreed with the finished verdict, and it raised no alert on a correct answer that the finished check would have passed. See
+[docs/results.md](docs/results.md#streaming-verification).
+
+![Live check: the tutor is stopped at a wrong expansion, after 68% of its answer was written](docs/assets/ui-live-check.png)
+
 ## Quick start
 
 Requires Python ≥ 3.10 and Node ≥ 20.
@@ -178,6 +188,8 @@ curl -s localhost:8000/v1/score -H 'Content-Type: application/json' -d '{
 |---|---|
 | `POST /v1/score` | Score one answer |
 | `POST /v1/score/batch` | Score up to 100 answers in parallel |
+| `POST /v1/score/partial` | Check an answer **while it is being written**: send the text so far; complete steps are checked and a confirmed wrong step returns `recommendation: "stop"`. With `done: true` it returns the full score |
+| `WS /v1/stream` | The same as a WebSocket: send `start`, then `chunk`s as tokens arrive, then `end`; a `progress` message comes whenever a step is completed, then one `final` |
 | `POST /v1/report` | Class report: score up to 500 answers (with optional `student` and `group`) and aggregate them by topic, kind of mistake, student and group, with a review queue. Nothing is stored |
 | `POST /v1/feedback` | Record a teacher's correctness label (used by `make retrain`) |
 | `GET /v1/meta` | Student levels, thresholds, limits, kinds of mistake, model metadata |
@@ -185,8 +197,35 @@ curl -s localhost:8000/v1/score -H 'Content-Type: application/json' -d '{
 
 Every score response also lists `categories`: the kinds of mistake its checks found, most specific
 first (`sign_reversal`, `endpoint`, `missing_solution`, `extra_solution`, `units`, `calculus_rule`,
-`missing_constant`, `arithmetic`, `invalid_step`, `wrong_answer`). They name what the verifiers found and
+`matrix_rule`, `algebra_rule`, `missing_constant`, `arithmetic`, `invalid_step`, `wrong_answer`). They name what the verifiers found and
 never change a verdict.
+
+### Streaming
+
+A tutor model streams its answer, so a wrong step can be caught before the answer is finished, and the
+generation stopped and redone before the student sees anything:
+
+```python
+import httpx
+
+URL = "http://localhost:8000/v1/score/partial"
+text = ""
+for token in tutor_model.stream(prompt):              # your model's token stream
+    text += token
+    if "\n" in token or ". " in token:                 # a step may have ended
+        r = httpx.post(URL, json={"question": question, "partial_answer": text}).json()
+        if r["recommendation"] == "stop":              # a confirmed wrong step
+            break                                      # stop and regenerate
+score = httpx.post(URL, json={"question": question, "partial_answer": text, "done": True}).json()["score"]
+```
+
+The `/v1/stream` WebSocket does the same with one connection: the server sends a `progress` message
+(the same body) whenever a chunk completes a step, and a `final` message after `end`.
+
+A step is checked once it is complete (a line break, sentence end, arrow or semicolon follows it and no
+bracket or `$` is open). An alert is *provisional* until a later step is complete, because the next
+sentence can still withdraw a line; in a paragraph that substitutes or checks values it waits until the
+paragraph ends. The "Live check" tab of the UI replays an answer this way.
 
 The v0.2 routes `POST /score` and `POST /feedback` still work and return a superset of the old response.
 

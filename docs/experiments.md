@@ -130,6 +130,17 @@ Same script and metrics, not used for training.
 
 Same script and metrics, not used for training.
 
+## Streaming verification
+
+| Step | Command | Output |
+|---|---|---|
+| Development | `python -m experiments.streaming_eval --split dev --split pb_dev` (any dev split) | `experiments/results/streaming_{split}.json` |
+| Held-out run, once per release | `python -m experiments.streaming_eval --split pb_test --freeze vX.Y.Z` (and the other test splits) | `experiments/results/streaming_{split}_vX.Y.Z.json` |
+
+Each answer is replayed in growing prefixes, one per step boundary (the checked part only changes there),
+and the first provisional and confirmed alerts are compared with the finished verdict and the label. Not
+used for training.
+
 ## Feedback loop
 
 ```bash

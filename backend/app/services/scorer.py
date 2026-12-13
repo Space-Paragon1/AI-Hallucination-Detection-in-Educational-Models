@@ -6,12 +6,14 @@ import time
 from collections import Counter
 
 from backend.app.core.analysis import Analysis
-from backend.app.core.categories import categorize
+from backend.app.core.categories import categorize, categorize_check
 from backend.app.core.risk_model import RiskModel
 from backend.app.core.runner import AnalysisRunner
 from backend.app.core.schemas import (
+    AlertOut,
     CheckOut,
     ModelOut,
+    PartialResponse,
     ProblemOut,
     ScoreResponse,
     StepOut,
@@ -63,6 +65,29 @@ class Scorer:
         started = time.perf_counter()
         analysis = self.runner.run(question, answer)
         return self.build_response(analysis, student_level, started, request_id)
+
+    def score_partial(
+        self, question: str, text: str, student_level: str | None, done: bool = False, request_id: str | None = None
+    ) -> PartialResponse:
+        """Streaming verification: step checks on the complete part of ``text``; the full score once ``done``."""
+        started = time.perf_counter()
+        pa = self.runner.run_partial(question, text, done)
+        score_out = self.build_response(pa.final, student_level, started, request_id) if pa.done and pa.final else None
+        recommendation = "finished" if done else ("stop" if pa.confirmed else "continue")
+        return PartialResponse(
+            done=done,
+            recommendation=recommendation,
+            checked_chars=pa.complete_chars,
+            problem=ProblemOut(kind=pa.problem_kind, domain=pa.domain, summary=pa.problem_summary),
+            steps=[StepOut(**s.to_dict()) for s in pa.steps],
+            alerts=[
+                AlertOut(**a.to_dict(), categories=[c for c in [categorize_check(a.check, "fail", a.message)] if c])
+                for a in pa.alerts
+            ],
+            score=score_out,
+            latency_ms=round((time.perf_counter() - started) * 1000, 2),
+            request_id=request_id,
+        )
 
     def score_many(self, items: list[tuple[str, str, str | None]], request_id: str | None = None) -> list[ScoreResponse]:
         started = time.perf_counter()
