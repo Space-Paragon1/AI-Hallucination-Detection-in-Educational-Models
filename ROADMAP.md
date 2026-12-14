@@ -3,28 +3,31 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** Phases 0–11 and 15–17 are done (latest release v1.9.0). Phase 12's tooling is done; its labels need teachers. 13–14 need a paid API. Results are in [docs/results.md](docs/results.md).
+**Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 15–17 are done
+(latest release v1.9.0). Phase 12's tooling is done; its labels need teachers. Phase 13's code is written and
+tested but not yet in the repository, because it cannot be measured without a paid API. Phase 14 needs a paid
+API. Results are in [docs/results.md](docs/results.md).
 
-| Phase | Name | Status |
-|---|---|---|
-| 0 | Foundation and hygiene | done |
-| 1 | Safe symbolic core | done |
-| 2 | Verifiers | done |
-| 3 | Scoring, policy and API | done |
-| 4 | Benchmark and evaluation | done |
-| 5 | Frontend | done |
-| 6 | Shipping (CI, Docker, docs) | done (phases 0–6 released together as v1.0.0) |
-| 7 | Real LLM solutions (ProcessBench) | done (release v1.1.0) |
-| 8 | Inequalities | done (release v1.2.0; two follow-up fixes in v1.3.0) |
-| 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
-| 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
-| 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
-| 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); labels need teachers |
-| 13 | Word problems via LLM formalization | needs paid API |
-| 14 | LLM-as-judge baseline and hybrid | needs paid API |
-| 15 | Matrices and proofs | done (release v1.7.0) |
-| 16 | Teacher dashboard | done (release v1.6.0) |
-| 17 | Streaming verification | done (release v1.8.0) |
+| | Phase | Name | Status |
+|---|---|---|---|
+| ✅ | 0 | Foundation and hygiene | done |
+| ✅ | 1 | Safe symbolic core | done |
+| ✅ | 2 | Verifiers | done |
+| ✅ | 3 | Scoring, policy and API | done |
+| ✅ | 4 | Benchmark and evaluation | done |
+| ✅ | 5 | Frontend | done |
+| ✅ | 6 | Shipping (CI, Docker, docs) | done (phases 0–6 released together as v1.0.0) |
+| ✅ | 7 | Real LLM solutions (ProcessBench) | done (release v1.1.0) |
+| ✅ | 8 | Inequalities | done (release v1.2.0; two follow-up fixes in v1.3.0) |
+| ✅ | 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
+| ✅ | 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
+| ✅ | 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
+| 🟡 | 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); **left:** labels need teachers |
+| 🟡 | 13 | Word problems via LLM formalization | code written and tested, kept aside; **left:** measure with a paid API, then release |
+| ⬜ | 14 | LLM-as-judge baseline and hybrid | **left:** needs a paid API |
+| ✅ | 15 | Matrices and proofs | done (release v1.7.0) |
+| ✅ | 16 | Teacher dashboard | done (release v1.6.0) |
+| ✅ | 17 | Streaming verification | done (release v1.8.0) |
 
 ## Audit of v0.2: what was actually wrong
 
@@ -249,12 +252,26 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
       non-synthetic test set (needs teachers)
 - [ ] Later at scale (GSM8K / MATH subsets), with inter-annotator agreement
 
-## Phase 13: Word problems via LLM formalization (needs paid API)
+## Phase 13: Word problems via LLM formalization (code written; measuring it needs a paid API)
 
-- [ ] An LLM translates the problem into equations, which the existing verifiers check, so the LLM
-      translates but never judges
+The code below is written and tested (708 backend tests pass with it), but it is kept outside the repository
+for now: it has only been run with scripted model replies, and nothing is released before it is measured.
 
-## Phase 14: LLM-as-judge baseline and hybrid (needs paid API)
+- [x] A small program language for the translation (`name = expression`, `unknown x`, `equation: … = …`,
+      `answer = …`), run without `eval` as exact numbers, with limits on size and exponents; the system's own
+      solver computes the answer, so the LLM translates but never judges
+- [x] Grounding: a translation that uses a number the question does not state (in digits, words, or a unit
+      conversion such as 60 minutes per hour) is refused
+- [x] Agreement: the question is translated several times (default 3) and used only if every translation
+      runs and all agree on the value; otherwise the answer stays unverified
+- [x] Any OpenAI-compatible endpoint (key from `HG_FORMALIZER_API_KEY`); off unless configured; translations
+      checked in the verification workers under their time limit, and cached
+- [x] Evaluation script for the 122 ProcessBench GSM8K dev answers: coverage, wrong answers blocked, right
+      answers wrongly blocked, precision of "correct" verdicts, and a sweep of the agreement rule (dev only);
+      every model reply cached so results can be reproduced without the model
+- [ ] Run it with a paid API on dev, choose the agreement rule, score the test split once, and release
+
+## Phase 14: LLM-as-judge baseline and hybrid (not started; needs a paid API)
 
 - [ ] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
       cannot parse
