@@ -231,10 +231,18 @@ def _brace_shorthand(text: str) -> str:
 # log_2 8, log_{3} 81, log_2(x + 1): a logarithm with a base becomes log(argument, base). In LaTeX a
 # subscript is one token, so "log_21" (nothing after it) is base 2 of 1; "log_10 100" (a space or a
 # bracket after the digits) is base 10.
-_LOG_BASE = re.compile(r"\blog\s*_\s*(?:\{([^{}]+)\}|\(([^()]+)\)|(\d+(?=\s+[\w(]|\())|(\d|[A-Za-z]))\s*")
+_LOG_BASE = re.compile(r"(?<![A-Za-z])log\s*_\s*(?:\{([^{}]+)\}|\(([^()]+)\)|(\d+(?=\s+[\w(]|\())|(\d|[A-Za-z]))\s*")
+
+# Typed without the underscore: log2(8), log3 81, log0.5(x) and log₂(8) are logarithms with a base. The
+# digits must touch "log" and be followed by an argument, so "log 2(x)" and "log2x" (log of 2x) are left alone.
+_LOG_BASE_PLAIN = re.compile(r"(?<![A-Za-z])log(\d+(?:\.\d+)?)(?=\s*\(|\s+\d)")
+_LOG_BASE_SUBSCRIPT = re.compile(r"(?<![A-Za-z])log\s*([₀-₉]+)")
+_SUBSCRIPT_DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
 
 
 def _log_bases(text: str) -> str:
+    text = _LOG_BASE_SUBSCRIPT.sub(lambda m: "log_{" + m.group(1).translate(_SUBSCRIPT_DIGITS) + "}", text)
+    text = _LOG_BASE_PLAIN.sub(r"log_{\1}", text)
     for _ in range(10):
         m = _LOG_BASE.search(text)
         if not m:

@@ -345,6 +345,8 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.9.1": "Logarithm bases typed without an underscore (log2(8), log3 81), as a subscript or after a coefficient "
+    "(2log_2(x)) are read as bases; log3(81) used to be read as 81 ln 3, so correct answers were judged incorrect",
     "1.9.0": "Teacher labelling (roadmap phase 12): import or generate real tutor answers, blind per-teacher "
     "batches, a Label tab, inter-annotator agreement, adjudication and teacher_dev/teacher_test splits; no labels "
     "collected yet (no verdict changes)",

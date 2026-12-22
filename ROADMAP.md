@@ -4,7 +4,7 @@ This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes 
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
 **Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 15–17 are done
-(latest release v1.9.0). Phase 12's tooling is done; its labels need teachers. Phase 13's code is written and
+(latest release v1.9.1). Phase 12's tooling is done; its labels need teachers. Phase 13's code is written and
 tested but not yet in the repository, because it cannot be measured without a paid API. Phase 14 needs a paid
 API. Results are in [docs/results.md](docs/results.md).
 

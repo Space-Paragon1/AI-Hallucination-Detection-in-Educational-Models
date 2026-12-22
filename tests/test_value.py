@@ -39,6 +39,13 @@ def test_integer_evaluator_refuses(text):
         (r"$\log_{3} 81$", "log(81,3)"),
         (r"$\log_2 2^5 = 5$", "log(2^5,2) = 5"),
         (r"$\log_21$", "log(1,2)"),
+        # The base typed without an underscore, as a subscript, or after a coefficient.
+        ("log2(x - 3) = 4", "log((x - 3),2) = 4"),
+        ("log3 81", "log(81,3)"),
+        ("log₁₀(100)", "log((100),10)"),
+        ("2log2(x)", "2log((x),2)"),
+        ("2log_2(x)", "2log((x),2)"),
+        ("log2x", "log2x"),  # log of 2x: not a base
         # Back-to-back display blocks are separate lines, not one run-on relation.
         (r"\[(x^2 - 2x + 1)(x+2) = 2\] \[x^3 - 3x + 2 = 2\]", "(x^2 - 2x + 1)(x+2) = 2\nx^3 - 3x + 2 = 2"),
     ],
@@ -123,6 +130,12 @@ def test_out_of_scope(question):
         ("Find the minimum value of x^2 - 6x + 13.", "(x - 3)^2 + 4, so the minimum is 4.", "correct"),
         ("Find the minimum value of x^2 - 6x + 13.", "The minimum is 13.", "incorrect"),
         ("Evaluate $\\log_21$.", "0", "correct"),
+        ("Evaluate log3(81) - log5(25).", "Final answer: 2", "correct"),
+        ("Evaluate log3(81) - log5(25).", "Final answer: 3", "incorrect"),
+        ("Evaluate log₂(8).", "3", "correct"),
+        ("Solve for x: log2(x - 3) = 4.", "x - 3 = 2^4 = 16\nx = 19", "correct"),
+        ("Solve for x: log2(x - 3) = 4.", "x - 3 = 2 * 4 = 8\nx = 11", "incorrect"),
+        ("Differentiate f(x) = log(2x).", "1/x", "correct"),
     ],
 )
 def test_value_verdicts(question, answer, verdict):
