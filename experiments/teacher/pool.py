@@ -158,6 +158,15 @@ def add_to_pool(records: list[dict], path: Path | None = None) -> int:
 TUTOR_PROMPT = ("You are a math tutor. Solve the student's problem step by step, one step per line, "
                 "and end with the final answer.")
 
+# A tutor that hurries makes more natural mistakes than a careful one; no style ever asks for a mistake.
+STYLES = {
+    "steps": (TUTOR_PROMPT, 3000),
+    "quick": ("You are a math tutor answering students in a busy live chat. Reply right away in two to four short lines: "
+              "only the key steps, no checking and no extra explanation. End with a line starting 'Final answer:'.", 1000),
+    "brief": ("You are a math tutor answering students in a busy live chat. Reply right away with one short sentence saying "
+              "how to do it, then a line starting 'Final answer:'. Write nothing else.", 1000),
+}
+
 Post = Callable[[str, dict, dict], dict]
 
 
@@ -193,27 +202,32 @@ def generate(questions: list[dict], *, base_url: str, model: str, api_key: str |
     return out
 
 
-def generate_claude(questions: list[dict], *, model: str, samples: int = 1, run_batch=None) -> list[dict]:
+def generate_claude(questions: list[dict], *, model: str, samples: int = 1, styles: Iterable[str] = ("steps",),
+                    run_batch=None) -> list[dict]:
     """The same with a Claude model, through the Message Batches API and under the budget in ``llm_batch.py``.
 
     Thinking is off, as in a tutor that starts to answer at once; that also leaves more natural mistakes.
+    Every question is answered ``samples`` times in each of ``styles``; the style is kept in ``source``.
     """
     if run_batch is None:
         from experiments.llm_batch import run_batch
     requests, owner = {}, {}
     for i, row in enumerate(questions):
         if q := _pick(row, _QUESTION_KEYS):
-            for k in range(samples):
-                owner[f"q{i}-{k}"] = (q, row)
-                requests[f"q{i}-{k}"] = {
-                    "model": model, "max_tokens": 3000, "system": TUTOR_PROMPT, "thinking": {"type": "disabled"},
-                    "messages": [{"role": "user", "content": q}],
-                }
+            for style in styles:
+                prompt, max_tokens = STYLES[style]
+                for k in range(samples):
+                    cid = f"q{i}-{k}" if style == "steps" else f"q{i}-{style}-{k}"
+                    owner[cid] = (q, row, model if style == "steps" else f"{model}/{style}")
+                    requests[cid] = {
+                        "model": model, "max_tokens": max_tokens, "system": prompt, "thinking": {"type": "disabled"},
+                        "messages": [{"role": "user", "content": q}],
+                    }
     replies = run_batch(requests, "tutor answers")
     out = []
-    for cid, (q, row) in owner.items():  # a failed or cut-off reply has no text and is left out
+    for cid, (q, row, source) in owner.items():  # a failed or cut-off reply has no text and is left out
         if text := replies.get(cid, {}).get("text"):
-            rec = make_record(q, text, source=model, student_level=_pick(row, _LEVEL_KEYS), topic=_pick(row, ("topic",)))
+            rec = make_record(q, text, source=source, student_level=_pick(row, _LEVEL_KEYS), topic=_pick(row, ("topic",)))
             if rec:
                 out.append(rec)
     return out

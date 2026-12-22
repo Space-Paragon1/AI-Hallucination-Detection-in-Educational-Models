@@ -55,7 +55,7 @@ def cmd_generate(args: argparse.Namespace) -> None:
     print(f"asking {args.model} at {'the Claude API' if claude else base_url} for {args.samples} answer(s) "
           f"to each of {len(questions)} questions")
     if claude:
-        records = pool.generate_claude(questions, model=args.model, samples=args.samples)
+        records = pool.generate_claude(questions, model=args.model, samples=args.samples, styles=args.styles.split(","))
     else:
         records = pool.generate(questions, base_url=base_url, model=args.model, api_key=key, samples=args.samples,
                                 temperature=args.temperature)
@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> None:
                    "experiments/llm_batch.py), otherwise a local Ollama server (free)")
     p.add_argument("--api-key-env", help="name of an environment variable holding the API key, if the server needs one")
     p.add_argument("--samples", type=int, default=1)
+    p.add_argument("--styles", default="steps", help=f"Claude only: comma-separated, from {', '.join(pool.STYLES)}")
     p.add_argument("--temperature", type=float, default=0.7)
     p.set_defaults(fn=cmd_generate)
     p = sub.add_parser("batch", help="split the unbatched pool into per-teacher labelling batches")

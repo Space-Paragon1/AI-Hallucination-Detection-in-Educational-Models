@@ -290,3 +290,15 @@ def test_generate_with_claude_batches():
                                 model="claude-haiku-5-5", run_batch=run)
     assert [(r["question"], r["steps"], r["source"], r["topic"]) for r in recs] == [
         ("Solve 2x = 4", ["2x = 4", "x = 2"], "claude-haiku-5-5", "algebra")]
+
+
+def test_generate_with_claude_styles():
+    seen = {}
+
+    def run(requests, purpose):
+        seen.update(requests)
+        return {k: {"text": f"Final answer: {i}"} for i, k in enumerate(requests)}
+
+    recs = pool.generate_claude([{"question": "Solve 2x = 4"}], model="m", styles=("quick", "brief"), run_batch=run)
+    assert [r["source"] for r in recs] == ["m/quick", "m/brief"]
+    assert {p["system"] for p in seen.values()} == {pool.STYLES["quick"][0], pool.STYLES["brief"][0]}

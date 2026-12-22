@@ -19,8 +19,10 @@ checker can be judged on this kind of data.
 ```bash
 # 1. Collect answers: import the tutor's logs (CSV, JSONL or JSON with question and answer columns) ...
 python -m experiments.teacher import tutor_logs.csv --source "our-tutor-v3" --redact student_names.txt
-#    ... or generate them with a model served locally (free: e.g. `ollama pull qwen2.5-math:7b`)
-python -m experiments.teacher generate questions.txt --model qwen2.5-math:7b
+#    ... or generate them with a model: Claude (paid, under the budget in experiments/llm_batch.py)
+python -m experiments.teacher generate questions.jsonl --model claude-haiku-5-5 --styles quick,brief
+#    ... or any model behind an OpenAI-compatible endpoint
+python -m experiments.teacher generate questions.txt --model NAME --base-url URL
 
 # 2. Make batches: every answer goes to 2 teachers (codes, not names)
 python -m experiments.teacher batch --annotators t1,t2,t3 --overlap 2 --size 50
@@ -42,6 +44,20 @@ python -m experiments.retrain_from_feedback --teacher-dev    # the risk model ma
 
 Everything under `data/teacher/` is git-ignored. Only aggregates leave it: `experiments/results/teacher_agreement.json`
 (annotators appear as A1, A2, ... and no text is included) and the frozen evaluation results.
+
+## Round 1 (December 2026): what the answers are
+
+No deployed tutor's logs are available, so round 1 is a stand-in, and results from it must say so:
+
+- **Questions:** 150, from Pre-Algebra to Calculus, written by AI models (25 by Gemini, 125 by Claude), not asked by
+  students. They were chosen to be calculation-heavy.
+- **Answers:** 300, by Claude Haiku 5.5 told to reply as a tutor in a busy live chat, half in two to four short lines
+  ("quick"), half in one sentence and the answer ("brief"), without checking. It is never asked to make a mistake: the
+  mistakes are its own. A careful step-by-step prompt gave too few to measure (2 wrong in 50 on 25 of the questions); in
+  a trial on 50 of the questions, quick answers had 7 wrong final answers in 50 and brief ones 12 in 50.
+- **So the error rate is a product of the prompt**, not an estimate of how often tutors are wrong. Catch and false-block
+  rates can be measured; how often a real tutor errs cannot.
+- **Labels:** by people only. No model labels an answer, and the batches do not contain the answer key.
 
 ## Design decisions
 
