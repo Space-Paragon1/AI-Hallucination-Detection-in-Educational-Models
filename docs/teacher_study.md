@@ -57,7 +57,13 @@ No deployed tutor's logs are available, so round 1 is a stand-in, and results fr
   a trial on 50 of the questions, quick answers had 7 wrong final answers in 50 and brief ones 12 in 50.
 - **So the error rate is a product of the prompt**, not an estimate of how often tutors are wrong. Catch and false-block
   rates can be measured; how often a real tutor errs cannot.
-- **Labels:** by people only. No model labels an answer, and the batches do not contain the answer key.
+- **Labels:** by people only. No model labels an answer. The batches do not contain the correct answers; labellers get
+  them on a separate sheet, worked out by code and independent of the system being tested, to save solving every
+  question. They still judge every step themselves, and are told to trust their own working over the sheet.
+- **First stage: 100 of the 300 answers** (files 01 and 02, a random part because the pool is shuffled before it is
+  batched), each labelled by two people. At an estimated 13% wrong that is about 13 wrong answers: enough to measure
+  agreement and find problems with the protocol, not enough for a precise catch rate. Files 03 to 06 are the next
+  stages. The number of answers to label is decided before any result is seen, not after.
 
 ## Design decisions
 
