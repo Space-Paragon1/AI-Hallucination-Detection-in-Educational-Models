@@ -466,7 +466,9 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
 - **Comparison with an LLM judge.** On held-out ProcessBench (2,439 solutions, scored once), Claude Haiku 5.5 as a
   judge, with a threshold chosen on dev, blocks 89.0% of wrong and 2.3% of correct solutions, against 10.5% and 3.0%
   for the verifiers. A hybrid that trusts the verifiers first blocks 89.5% and 5.0%: no better than the judge alone.
-  The benchmark is public, so contamination cannot be excluded; unseen, teacher-labelled answers are needed to settle it.
+  The benchmark is public, so contamination cannot be excluded there; on 1,200 answers from our generated sets, written
+  after the model was trained, the same judge and threshold block 93.0% of wrong and 2.0% of correct answers. Those
+  errors are injected, so natural tutor errors on unseen problems remain to be measured.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

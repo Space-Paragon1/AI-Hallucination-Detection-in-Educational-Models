@@ -1,0 +1,327 @@
+{
+ "split": "gen_test",
+ "data_sha256": "f14c0364678e",
+ "model": "claude-haiku-5-5",
+ "effort": "low",
+ "prompt_version": "j1",
+ "verifier_code_version": "f6f8b07d3254",
+ "n": 1200,
+ "n_split": 1200,
+ "unusable_replies": 0,
+ "mean_output_tokens": 148.7,
+ "strict_threshold": 0.92,
+ "strict_threshold_from": "dev",
+ "judge_auroc": 0.9879,
+ "overall": {
+  "verifiers": {
+   "coverage": 1.0,
+   "blocked_error": 0.9951,
+   "blocked_correct": 0.0,
+   "precision_error": 1.0
+  },
+  "judge": {
+   "coverage": 1.0,
+   "blocked_error": 0.9885,
+   "blocked_correct": 0.0645,
+   "precision_error": 0.9408
+  },
+  "hybrid": {
+   "coverage": 1.0,
+   "blocked_error": 0.9951,
+   "blocked_correct": 0.0,
+   "precision_error": 1.0
+  },
+  "judge_strict": {
+   "coverage": 0.4833,
+   "blocked_error": 0.9296,
+   "blocked_correct": 0.0204,
+   "precision_error": 0.9793
+  },
+  "hybrid_strict": {
+   "coverage": 1.0,
+   "blocked_error": 0.9951,
+   "blocked_correct": 0.0,
+   "precision_error": 1.0
+  }
+ },
+ "ci95": {
+  "verifiers": {
+   "blocked_error": [
+    0.9891,
+    1.0
+   ],
+   "blocked_correct": [
+    0.0,
+    0.0
+   ],
+   "precision_error": [
+    1.0,
+    1.0
+   ]
+  },
+  "judge": {
+   "blocked_error": [
+    0.9797,
+    0.9952
+   ],
+   "blocked_correct": [
+    0.0448,
+    0.0868
+   ],
+   "precision_error": [
+    0.9201,
+    0.9588
+   ]
+  },
+  "hybrid": {
+   "blocked_error": [
+    0.9891,
+    1.0
+   ],
+   "blocked_correct": [
+    0.0,
+    0.0
+   ],
+   "precision_error": [
+    1.0,
+    1.0
+   ]
+  },
+  "judge_strict": {
+   "blocked_error": [
+    0.9089,
+    0.9489
+   ],
+   "blocked_correct": [
+    0.0088,
+    0.0344
+   ],
+   "precision_error": [
+    0.9649,
+    0.9907
+   ]
+  },
+  "hybrid_strict": {
+   "blocked_error": [
+    0.9891,
+    1.0
+   ],
+   "blocked_correct": [
+    0.0,
+    0.0
+   ],
+   "precision_error": [
+    1.0,
+    1.0
+   ]
+  },
+  "hybrid_minus_judge": {
+   "blocked_error": [
+    -0.0017,
+    0.0165
+   ],
+   "blocked_correct": [
+    -0.0868,
+    -0.0448
+   ],
+   "precision_error": [
+    0.0412,
+    0.0799
+   ]
+  }
+ },
+ "subsets": {
+  "cond": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 0.9902,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 0.9902,
+    "blocked_correct": 0.0816,
+    "precision_error": 0.9266
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 0.9902,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.51,
+    "blocked_error": 0.9608,
+    "blocked_correct": 0.0408,
+    "precision_error": 0.9608
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 0.9902,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  },
+  "identity": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.044,
+    "precision_error": 0.9646
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.53,
+    "blocked_error": 0.9725,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  },
+  "ineq": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.1619,
+    "precision_error": 0.8482
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.465,
+    "blocked_error": 0.9053,
+    "blocked_correct": 0.0667,
+    "precision_error": 0.9247
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  },
+  "matrix": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 0.9903,
+    "blocked_correct": 0.0309,
+    "precision_error": 0.9714
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.485,
+    "blocked_error": 0.9417,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  },
+  "trig": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 0.9709,
+    "blocked_correct": 0.0515,
+    "precision_error": 0.9524
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.43,
+    "blocked_error": 0.8252,
+    "blocked_correct": 0.0103,
+    "precision_error": 0.9884
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 1.0,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  },
+  "value": {
+   "verifiers": {
+    "coverage": 1.0,
+    "blocked_error": 0.9798,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge": {
+    "coverage": 1.0,
+    "blocked_error": 0.9798,
+    "blocked_correct": 0.0099,
+    "precision_error": 0.9898
+   },
+   "hybrid": {
+    "coverage": 1.0,
+    "blocked_error": 0.9798,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "judge_strict": {
+    "coverage": 0.48,
+    "blocked_error": 0.9697,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   },
+   "hybrid_strict": {
+    "coverage": 1.0,
+    "blocked_error": 0.9798,
+    "blocked_correct": 0.0,
+    "precision_error": 1.0
+   }
+  }
+ }
+}

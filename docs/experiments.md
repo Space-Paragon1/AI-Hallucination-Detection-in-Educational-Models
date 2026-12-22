@@ -151,6 +151,7 @@ See [teacher_study.md](teacher_study.md) for the protocol. No labels have been c
 | Word problems, held-out, once per release | `... --split pb_test --freeze vX.Y.Z` | `experiments/results/formalize_pb_test_vX.Y.Z.json` |
 | Judge and hybrid, development | `python -m experiments.judge --split pb_dev` | `experiments/results/judge_pb_dev.low.json` |
 | Judge and hybrid, held-out, once per release | `python -m experiments.judge --split pb_test --freeze vX.Y.Z` | `experiments/results/judge_pb_test_vX.Y.Z.json` |
+| Judge on unseen problems, held-out, once per release | `python -m experiments.judge --split gen_test --freeze vX.Y.Z` (trial: `gen_dev`) | `experiments/results/judge_gen_test_vX.Y.Z.json` |
 
 The key is `ANTHROPIC_API_KEY`, from the environment or the git-ignored `.env`. Requests go through the Message
 Batches API at half price; a batch that could take the total over the budget is refused before it is sent. Replies are

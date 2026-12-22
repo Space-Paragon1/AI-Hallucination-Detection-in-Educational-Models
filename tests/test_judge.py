@@ -14,6 +14,7 @@ def test_params_and_parsing():
     ok = json.dumps({"first_wrong_step": 2, "error_probability": 0.9})
     assert judge.parse_reply(ok, 2) == {"step": 1, "p": 0.9}
     assert judge.parse_reply('{"first_wrong_step": 0, "error_probability": 0}', 2) == {"step": -1, "p": 0.0}
+    assert judge.parse_reply('{"first_wrong_step": 3, "error_probability": 1}', 1, whole=True) == {"step": 0, "p": 1.0}
     for bad in ["", "no", "[]", ok.replace("2", "3"), ok.replace("0.9", "1.5"), ok.replace("2", "true", 1)]:
         assert judge.parse_reply(bad, 2) is None
 
@@ -64,6 +65,15 @@ def test_collect_resumes_and_marks_unusable(tmp_path):
     assert sent[1] == ["x-2"] and len(again.records) == 3
 
 
-def test_test_split_needs_freeze():
+@pytest.mark.parametrize("split", ["pb_test", "gen_test"])
+def test_test_split_needs_freeze(split):
     with pytest.raises(SystemExit):
-        judge.main(["--split", "pb_test"])
+        judge.main(["--split", split])
+
+
+def test_generated_sample():
+    rows, _ = judge.load_split("gen_dev")
+    assert len(rows) == 240 == len({r["id"] for r in rows}) and rows == judge.load_split("gen_dev")[0]
+    assert {r["family"] for r in rows} == set(judge.GENERATED)
+    assert all(r["first_error_step"] == (0 if r["label_hallucinated"] else -1) for r in rows)
+    assert all(r["source_split"].endswith("_dev") for r in rows)

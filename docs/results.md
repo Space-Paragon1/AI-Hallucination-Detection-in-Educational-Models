@@ -488,9 +488,33 @@ ProcessBench test, v1.10.0, 2439 of 2439 solutions, scored once; 95% intervals o
 
 Hybrid minus judge, paired on the same problems, 95% interval in percentage points: wrong blocked [-0.2, +0.5], correct blocked [+1.1, +3.6].
 
-ProcessBench and its labels have been public since December 2024, so a recent model may have seen them: read the
-judge's figures as an upper bound. A judge's verdict is an opinion, without the proof a verifier's verdict carries,
+ProcessBench and its labels have been public since December 2024, so a recent model may have seen them;
+the next table repeats the test on problems it cannot have seen. A judge's verdict is an opinion, without the proof a verifier's verdict carries,
 and it costs a paid request for every answer.
+
+### The judge on problems it cannot have seen
+
+The same model, prompt and strict threshold on 1200 answers drawn at random from the held-out generated sets
+(equal numbers per set; v1.10.0, scored once). These were written in December 2026, after the model was trained.
+**The verifiers' own figures here are a specification test**: they were written together with these sets. The figures
+to read are the judge's. The mistakes are injected by the generator, so they may differ from a real tutor's.
+
+| System | Decided | Wrong blocked | Correct blocked | Error verdicts that are right |
+|---|---|---|---|---|
+| Verifiers alone | 100.0% | 99.5% [98.9, 100.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] |
+| LLM judge alone | 100.0% | 98.9% [98.0, 99.5] | 6.5% [4.5, 8.7] | 94.1% [92.0, 95.9] |
+| Hybrid: verifiers, then judge | 100.0% | 99.5% [98.9, 100.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] |
+| Judge, strict threshold | 48.3% | 93.0% [90.9, 94.9] | 2.0% [0.9, 3.4] | 97.9% [96.5, 99.1] |
+| Hybrid, strict threshold | 100.0% | 99.5% [98.9, 100.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] |
+
+| Set | Judge: wrong blocked | Judge: correct blocked | Strict: wrong blocked | Strict: correct blocked |
+|---|---|---|---|---|
+| Inequalities | 100.0% | 16.2% | 90.5% | 6.7% |
+| Value problems | 98.0% | 1.0% | 97.0% | 0.0% |
+| Trigonometric equations | 97.1% | 5.1% | 82.5% | 1.0% |
+| Systems, integer conditions | 99.0% | 8.2% | 96.1% | 4.1% |
+| Matrices | 99.0% | 3.1% | 94.2% | 0.0% |
+| Proofs of identities | 100.0% | 4.4% | 97.2% | 0.0% |
 
 ## Streaming verification
 

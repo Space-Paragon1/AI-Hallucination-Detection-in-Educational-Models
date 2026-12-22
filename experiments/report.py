@@ -769,9 +769,43 @@ def judge_section(runs: list[tuple[str, dict]]) -> list[str]:
         lines += ["", "Hybrid minus judge, paired on the same problems, 95% interval in percentage points: wrong blocked "
                       f"[{100 * d['blocked_error'][0]:+.1f}, {100 * d['blocked_error'][1]:+.1f}], correct blocked "
                       f"[{100 * d['blocked_correct'][0]:+.1f}, {100 * d['blocked_correct'][1]:+.1f}]."]
-    return [*lines, "", "ProcessBench and its labels have been public since December 2024, so a recent model may have seen them: read the",
-            "judge's figures as an upper bound. A judge's verdict is an opinion, without the proof a verifier's verdict carries,",
+    return [*lines, "", "ProcessBench and its labels have been public since December 2024, so a recent model may have seen them;",
+            "the next table repeats the test on problems it cannot have seen. A judge's verdict is an opinion, without the proof a verifier's verdict carries,",
             "and it costs a paid request for every answer.", ""]
+
+
+GENERATED_LABELS = {"ineq": "Inequalities", "value": "Value problems", "trig": "Trigonometric equations",
+                    "cond": "Systems, integer conditions", "matrix": "Matrices", "identity": "Proofs of identities"}
+
+
+def judge_unseen_section(runs: list[tuple[str, dict]]) -> list[str]:
+    """The judge on this project's generated sets, which it cannot have seen in training."""
+    if not runs:
+        return []
+    version, res = runs[-1]
+    lines = [
+        "### The judge on problems it cannot have seen",
+        "",
+        f"The same model, prompt and strict threshold on {res['n']} answers drawn at random from the held-out generated sets",
+        f"(equal numbers per set; v{version}, scored once). These were written in December 2026, after the model was trained.",
+        "**The verifiers' own figures here are a specification test**: they were written together with these sets. The figures",
+        "to read are the judge's. The mistakes are injected by the generator, so they may differ from a real tutor's.",
+        "",
+        "| System | Decided | Wrong blocked | Correct blocked | Error verdicts that are right |",
+        "|---|---|---|---|---|",
+    ]
+    for key, name in JUDGE_SYSTEMS:
+        m = res["overall"][key]
+        lines.append(f"| {name} | {_pct(m['coverage'])} | {_pct(m['blocked_error'])}{_judge_ci(res, key, 'blocked_error')} | "
+                     f"{_pct(m['blocked_correct'])}{_judge_ci(res, key, 'blocked_correct')} | "
+                     f"{_pct(m['precision_error'])}{_judge_ci(res, key, 'precision_error')} |")
+    lines += ["", "| Set | Judge: wrong blocked | Judge: correct blocked | Strict: wrong blocked | Strict: correct blocked |",
+              "|---|---|---|---|---|"]
+    for key, name in GENERATED_LABELS.items():
+        j, s = res["subsets"][key]["judge"], res["subsets"][key]["judge_strict"]
+        lines.append(f"| {name} | {_pct(j['blocked_error'])} | {_pct(j['blocked_correct'])} | {_pct(s['blocked_error'])} | "
+                     f"{_pct(s['blocked_correct'])} |")
+    return [*lines, ""]
 
 
 def streaming_section(runs: list[tuple[str, str, dict]]) -> list[str]:
@@ -837,6 +871,7 @@ def render(
     teacher: list[tuple[str, dict]] | None = None,
     word: list[tuple[str, dict]] | None = None,
     judge: list[tuple[str, dict]] | None = None,
+    judge_unseen: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -976,6 +1011,7 @@ def render(
     lines += identity_section(identity or [])
     lines += word_section(word or [])
     lines += judge_section(judge or [])
+    lines += judge_unseen_section(judge_unseen or [])
     lines += streaming_section(streaming or [])
     lines += teacher_section(teacher or [])
     lines += [
@@ -1016,6 +1052,7 @@ def main() -> None:
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
             load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
             load_frozen("teacher", "teacher_test"), load_frozen("formalize", "pb_test"), load_frozen("judge", "pb_test"),
+            load_frozen("judge", "gen_test"),
         ),
         encoding="utf-8",
     )

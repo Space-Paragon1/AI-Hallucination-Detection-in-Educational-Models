@@ -276,7 +276,9 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
 - [x] Held-out ProcessBench, scored once (2,439 solutions), strict threshold chosen on dev: the judge alone blocks
       89.0% of wrong and 2.3% of correct solutions; the hybrid 89.5% and 5.0%. The hybrid is not better than the
       judge, so it was not added to the app
-- [ ] Repeat on answers no model can have seen in training (phase 12's teacher-labelled set)
+- [x] Repeated on 1,200 held-out answers from the generated sets, which the model cannot have seen in training: the judge
+      blocks 93.0% of wrong and 2.0% of correct answers at the same threshold (the mistakes there are injected; real
+      tutor mistakes need phase 12's teacher-labelled set)
 
 ## Phase 15: Matrices and proofs (done, release v1.7.0)
 

@@ -169,8 +169,10 @@ solutions (scored once). This is an experiment (`python -m experiments.judge`), 
 | Hybrid (verifiers first, then judge), strict threshold | 89.5% | 5.0% |
 
 **The judge alone beats the hybrid**: the verifiers add almost no caught errors here and roughly double the correct
-solutions blocked. ProcessBench has been public since December 2024, so the model may have seen it; treat the judge's
-figures as an upper bound. It also needs a paid request per answer (about $0.0002 at batch prices) and explains
+solutions blocked. ProcessBench has been public since December 2024, so the model may have seen it. On 1,200 held-out
+answers from this project's generated sets, written after the model was trained, the same judge and threshold block
+93.0% of wrong and 2.0% of correct answers, so memorized answers do not seem to explain its score. Those mistakes are
+injected by a generator, though, not made by a real tutor. The judge also needs a paid request per answer (about $0.0002 at batch prices) and explains
 nothing by calculation. [All variants and intervals](docs/results.md#a-language-model-as-the-judge-and-a-hybrid).
 
 ### Teacher-labelled real answers: ready for labels, none collected yet

@@ -12,11 +12,17 @@ probability that the solution contains an error. Three systems are compared on t
 the lowest one that wrongly blocks at most ``STRICT_FALSE_BLOCK`` of dev's correct solutions. The test split
 uses the threshold stored in the dev result and is scored once per release with ``--freeze``, aggregate only.
 
+``gen_dev`` and ``gen_test`` are a check on training-data contamination: a random sample of this project's own
+generated sets, written in December 2026, after the judge was trained. Prompt and threshold are those of
+ProcessBench; nothing is tuned on them. The answers are not split into steps, so only catching is scored. The
+verifiers were written together with these sets, so *their* figures there are a specification test.
+
 Replies are paid for through ``experiments/llm_batch.py`` (hard budget) and kept in ``data/llm/judge/``::
 
     python -m experiments.judge --split pb_dev --limit 20     # a trial
     python -m experiments.judge --split pb_dev
     python -m experiments.judge --split pb_test --freeze vX.Y.Z
+    python -m experiments.judge --split gen_test --freeze vX.Y.Z
 """
 
 from __future__ import annotations
@@ -38,6 +44,9 @@ CACHE = REPO / "data" / "llm" / "judge"
 PROMPT_VERSION = "j1"
 STRICT_FALSE_BLOCK = 0.03  # what the verifiers alone wrongly block on ProcessBench test
 CHUNK = 300  # small enough that a chunk's worst-case cost leaves room in the budget for other work
+
+GENERATED = ("ineq", "value", "trig", "cond", "matrix", "identity")
+PER_SET = {"gen_dev": 40, "gen_test": 200}
 
 SYSTEM_PROMPT = """You check a math tutor's solution before a student sees it. You are given a problem and the solution, \
 split into numbered steps. Work through the problem yourself and check every step in order.
@@ -66,13 +75,18 @@ def judge_params(model: str, question: str, steps: list[str], effort: str, max_t
     }
 
 
-def parse_reply(text: str, n_steps: int) -> dict | None:
-    """``{"step": 0-based first wrong step or -1, "p": probability}``; None if the reply cannot be used."""
+def parse_reply(text: str, n_steps: int, whole: bool = False) -> dict | None:
+    """``{"step": 0-based first wrong step or -1, "p": probability}``; None if the reply cannot be used.
+
+    ``whole``: the answer was sent as one step but may number its own steps, so any step named means "wrong".
+    """
     try:
         data = json.loads(text)
         step, p = data["first_wrong_step"], float(data["error_probability"])
     except (ValueError, KeyError, TypeError):
         return None
+    if whole and type(step) is int:
+        step = min(step, 1)
     if type(step) is not int or not 0 <= step <= n_steps or not 0 <= p <= 1:
         return None
     return {"step": step - 1, "p": p}
@@ -103,6 +117,28 @@ def sample_order(row: dict) -> str:
     return hashlib.sha256(f"judge-order-v1:{row['id']}".encode()).hexdigest()
 
 
+def load_split(split: str) -> tuple[list[dict], str]:
+    """The answers to judge, and a hash of the files they come from."""
+    if split not in PER_SET:
+        return load_rows(split), hashlib.sha256(split_path(split).read_bytes()).hexdigest()[:12]
+    rows, digest = [], hashlib.sha256()
+    for name in GENERATED:
+        part = f"{name}_{split.removeprefix('gen_')}"
+        digest.update(split_path(part).read_bytes())
+        for r in sorted(load_rows(part), key=sample_order)[:PER_SET[split]]:
+            rows.append({**r, "source_split": part, "family": name, "problem_id": f"{name}:{r['problem_id']}",
+                         "steps": [r["model_answer"]], "first_error_step": 0 if r["label_hallucinated"] else -1})
+    return rows, digest.hexdigest()[:12]
+
+
+def verifier_records(split: str, rows: list[dict]) -> list[dict]:
+    if split not in PER_SET:
+        return featurize(split)
+    by_id = {(s, r["id"]): f for s in {r["source_split"] for r in rows}
+             for r, f in zip(load_rows(s), featurize(s), strict=True)}
+    return [by_id[r["source_split"], r["id"]] for r in rows]
+
+
 def collect(rows: list[dict], cache: JudgeCache, model: str, effort: str, run_batch=None) -> None:
     if run_batch is None:
         from experiments.llm_batch import run_batch
@@ -111,7 +147,7 @@ def collect(rows: list[dict], cache: JudgeCache, model: str, effort: str, run_ba
         chunk = {r["id"]: r for r in todo[i:i + CHUNK]}
         replies = run_batch({k: judge_params(model, r["question"], r["steps"], effort) for k, r in chunk.items()},
                             f"judge {cache.path.name.split('.')[0]} {effort}")
-        cache.add([{"id": k, **(parse_reply(v["text"], len(chunk[k]["steps"])) or {"step": None, "p": None}),
+        cache.add([{"id": k, **(parse_reply(v["text"], len(chunk[k]["steps"]), "source_split" in chunk[k]) or {"step": None, "p": None}),
                     "stop": v["stop_reason"], "tokens": v["output_tokens"]} for k, v in replies.items()])
 
 
@@ -140,7 +176,8 @@ def arrays(rows: list[dict], recs: list[dict], cache: JudgeCache) -> dict[str, n
         "group": np.array([r["problem_id"] for r in rows]),
         "v_decided": np.array([r["verdict"] in DECIDED for r in recs]),
         "v_caught": np.array([r["verdict"] in ERROR_VERDICTS for r in recs]),
-        "v_step": np.array([predicted_first_error(rec, row) for rec, row in zip(recs, rows, strict=True)]),
+        "v_step": np.array([(0 if rec["verdict"] in ERROR_VERDICTS else -1) if "source_split" in row
+                            else predicted_first_error(rec, row) for rec, row in zip(recs, rows, strict=True)]),
         "j_ok": np.array([j["p"] is not None for j in judged]),
         # An unusable reply is no verdict: nothing is caught and the answer stays unverified.
         "j_step": np.array([-1 if j["step"] is None else j["step"] for j in judged]),
@@ -190,14 +227,15 @@ def bootstrap(a: dict[str, np.ndarray], threshold: float, n_boot: int = 1000, se
 
 
 def evaluate(split: str, cache: JudgeCache, model: str, effort: str, threshold: float | None, n_boot: int = 1000) -> dict:
-    all_rows, all_recs = load_rows(split), featurize(split)
+    all_rows, sha = load_split(split)
+    all_recs = verifier_records(split, all_rows)
     pairs = [(r, f) for r, f in zip(all_rows, all_recs, strict=True) if r["id"] in cache.records]
     rows, recs = [p[0] for p in pairs], [p[1] for p in pairs]
     a = arrays(rows, recs, cache)
     chosen = strict_threshold(a) if threshold is None else threshold
     families = np.array([r["family"] for r in rows])
-    return {
-        "split": split, "data_sha256": hashlib.sha256(split_path(split).read_bytes()).hexdigest()[:12],
+    res = {
+        "split": split, "data_sha256": sha,
         "model": model, "effort": effort, "prompt_version": PROMPT_VERSION, "verifier_code_version": code_version(),
         "n": len(rows), "n_split": len(all_rows), "unusable_replies": int((~a["j_ok"]).sum()),
         "mean_output_tokens": round(float(np.mean([cache.records[r["id"]]["tokens"] for r in rows])), 1),
@@ -207,6 +245,12 @@ def evaluate(split: str, cache: JudgeCache, model: str, effort: str, threshold: 
         "ci95": bootstrap(a, chosen, n_boot) if n_boot else None,
         "subsets": {f: systems({k: v[families == f] for k, v in a.items()}, chosen) for f in sorted(set(families))},
     }
+    if split in PER_SET:  # one step per answer: the step metrics would be trivial
+        for part in (res["overall"], *res["subsets"].values(), res["ci95"] or {}):
+            for m in part.values():
+                m.pop("step_exact_when_caught", None)
+                m.pop("processbench_f1", None)
+    return res
 
 
 def print_summary(res: dict) -> None:
@@ -214,6 +258,7 @@ def print_summary(res: dict) -> None:
           f"AUROC {res['judge_auroc']}, strict threshold {res['strict_threshold']}, "
           f"{res['unusable_replies']} unusable, {res['mean_output_tokens']} output tokens each")
     cols = ["coverage", "blocked_error", "blocked_correct", "precision_error", "step_exact_when_caught", "processbench_f1"]
+    cols = [c for c in cols if c in res["overall"]["judge"]]
     print(f"{'':16}" + "".join(f"{c[:16]:>18}" for c in cols))
     for name, m in res["overall"].items():
         print(f"{name:16}" + "".join(f"{'—' if m[c] is None else format(m[c], '.3f'):>18}" for c in cols))
@@ -221,7 +266,7 @@ def print_summary(res: dict) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--split", choices=["pb_dev", "pb_test"], required=True)
+    parser.add_argument("--split", choices=["pb_dev", "pb_test", *PER_SET], required=True)
     parser.add_argument("--model", default="claude-haiku-5-5")
     parser.add_argument("--effort", default="low", choices=["low", "medium", "high"])
     parser.add_argument("--limit", type=int, help="a random part of the split of this size")
@@ -229,16 +274,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--n-boot", type=int, default=1000)
     parser.add_argument("--freeze", metavar="TAG", help="write a frozen, never-overwritten result file")
     args = parser.parse_args(argv)
-    if args.split == "pb_test" and not args.freeze:
+    if args.split.endswith("_test") and not args.freeze:
         parser.error("the test split is scored once per release: use --freeze vX.Y.Z")
     dev_path = RESULTS / f"judge_pb_dev.{args.effort}.json"
-    threshold = json.loads(dev_path.read_text())["strict_threshold"] if args.split == "pb_test" else None
+    threshold = json.loads(dev_path.read_text())["strict_threshold"] if args.split != "pb_dev" else None
     frozen = RESULTS / f"judge_{args.split}_{args.freeze}.json"
     if args.freeze and frozen.exists():
         parser.error(f"{frozen.name} already exists; frozen results are never overwritten")
     cache = JudgeCache(args.split, args.model, args.effort)
     if not args.offline:
-        collect(sorted(load_rows(args.split), key=sample_order)[:args.limit], cache, args.model, args.effort)
+        collect(sorted(load_split(args.split)[0], key=sample_order)[:args.limit], cache, args.model, args.effort)
     res = evaluate(args.split, cache, args.model, args.effort, threshold, args.n_boot)
     print_summary(res)
     if args.split == "pb_dev":
