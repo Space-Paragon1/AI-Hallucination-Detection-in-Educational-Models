@@ -463,6 +463,10 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
   without a closed-form solution and integer conditions with further constraints ("x is even") are not
   modelled. Proofs other than a chain of equalities (induction, cases, inequalities) and matrices with
   symbolic or complex entries are not modelled either.
+- **Comparison with an LLM judge.** On held-out ProcessBench (2,439 solutions, scored once), Claude Haiku 5.5 as a
+  judge, with a threshold chosen on dev, blocks 89.0% of wrong and 2.3% of correct solutions, against 10.5% and 3.0%
+  for the verifiers. A hybrid that trusts the verifiers first blocks 89.5% and 5.0%: no better than the judge alone.
+  The benchmark is public, so contamination cannot be excluded; unseen, teacher-labelled answers are needed to settle it.
 - **Extraction.** Locating the final claim is heuristic. Failures are conservative (`unverified`,
   never `correct`) but cost recall.
 

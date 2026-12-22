@@ -471,6 +471,27 @@ reading of number words were fixed on dev.
 
 Translations in the latest run, by answer (3 per question, 3 must agree): 253 accepted, 6 disagree, 1 invalid, 18 ungrounded. GSM8K is public, so the model may have seen these problems in training; new problems can be harder to translate.
 
+## A language model as the judge, and a hybrid
+
+`claude-haiku-5-5` (low effort) reads the question and the numbered steps and names the first wrong step.
+The hybrid keeps the verifiers' verdict where they reach one and uses the judge elsewhere. The strict variants act
+only on a judge probability at or above a threshold chosen on dev to block at most 3% of correct solutions.
+ProcessBench test, v1.10.0, 2439 of 2439 solutions, scored once; 95% intervals over problems.
+
+| System | Decided | Wrong blocked | Correct blocked | Error verdicts that are right | First wrong step exact | ProcessBench F1 |
+|---|---|---|---|---|---|---|
+| Verifiers alone | 10.5% | 10.5% [8.9, 12.2] | 3.0% [1.7, 4.4] | 87.1% [81.6, 92.0] | 43.5% | 0.087 |
+| LLM judge alone | 100.0% | 98.3% [97.6, 98.9] | 10.6% [8.6, 12.6] | 94.6% [93.6, 95.6] | 77.9% | 0.825 |
+| Hybrid: verifiers, then judge | 100.0% | 98.4% [97.8, 99.0] | 12.8% [10.5, 15.1] | 93.6% [92.4, 94.7] | 77.9% | 0.816 |
+| Judge, strict threshold | 59.1% | 89.0% [87.3, 90.4] | 2.3% [1.4, 3.4] | 98.7% [98.0, 99.2] | 78.5% | 0.815 |
+| Hybrid, strict threshold | 62.9% | 89.5% [87.9, 90.9] | 5.0% [3.5, 6.7] | 97.2% [96.2, 98.0] | 78.5% | 0.807 |
+
+Hybrid minus judge, paired on the same problems, 95% interval in percentage points: wrong blocked [-0.2, +0.5], correct blocked [+1.1, +3.6].
+
+ProcessBench and its labels have been public since December 2024, so a recent model may have seen them: read the
+judge's figures as an upper bound. A judge's verdict is an opinion, without the proof a verifier's verdict carries,
+and it costs a paid request for every answer.
+
 ## Streaming verification
 
 Added in v1.8.0. A tutor model writes its answer token by token. `POST /v1/score/partial` and the

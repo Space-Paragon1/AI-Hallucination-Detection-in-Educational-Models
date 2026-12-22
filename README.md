@@ -157,6 +157,22 @@ program itself, and uses it only if it invents no number and three independent t
 Unlike the other verdicts these are not proofs: every translation can misread a question the same way. GSM8K is public,
 so new problems may be harder. The model cost about $0.0002 per question (three translations, batch price).
 
+### A language model as the judge, compared
+
+Claude Haiku 5.5 reading each solution and naming the first wrong step, on the same 2,439 held-out ProcessBench
+solutions (scored once). This is an experiment (`python -m experiments.judge`), not part of the app:
+
+| | Wrong blocked | Correct blocked |
+|---|---|---|
+| Verifiers alone | 10.5% | 3.0% |
+| Judge alone, strict threshold | **89.0%** | **2.3%** |
+| Hybrid (verifiers first, then judge), strict threshold | 89.5% | 5.0% |
+
+**The judge alone beats the hybrid**: the verifiers add almost no caught errors here and roughly double the correct
+solutions blocked. ProcessBench has been public since December 2024, so the model may have seen it; treat the judge's
+figures as an upper bound. It also needs a paid request per answer (about $0.0002 at batch prices) and explains
+nothing by calculation. [All variants and intervals](docs/results.md#a-language-model-as-the-judge-and-a-hybrid).
+
 ### Teacher-labelled real answers: ready for labels, none collected yet
 
 Every figure above comes from generated answers or from competition solutions labelled by researchers.

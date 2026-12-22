@@ -3,8 +3,8 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11, 13 and 15–17 are done
-(latest release v1.10.0). Phase 12's tooling is done; its labels need teachers. Phase 14 is being measured. Results are in [docs/results.md](docs/results.md).
+**Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 13–17 are done
+(latest release v1.10.0). Phase 12's tooling is done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
 
 | | Phase | Name | Status |
 |---|---|---|---|
@@ -22,7 +22,7 @@ the audit found. Phases are ordered so that each one gives the next a trustworth
 | ✅ | 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
 | 🟡 | 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); **left:** labels need teachers |
 | ✅ | 13 | Word problems via LLM formalization | done (release v1.10.0) |
-| 🟡 | 14 | LLM-as-judge baseline and hybrid | code and dev run done; **left:** held-out run |
+| ✅ | 14 | LLM-as-judge baseline and hybrid | done (experiment; the app is unchanged) |
 | ✅ | 15 | Matrices and proofs | done (release v1.7.0) |
 | ✅ | 16 | Teacher dashboard | done (release v1.6.0) |
 | ✅ | 17 | Streaming verification | done (release v1.8.0) |
@@ -269,10 +269,14 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
       strictest rule (3 of 3 agree) was kept. Held-out (278 answers, scored once): 2.7% to 78.2% of wrong answers
       blocked, 3.8% of correct answers blocked, 95.1% of `correct` verdicts right
 
-## Phase 14: LLM-as-judge baseline and hybrid (in progress)
+## Phase 14: LLM-as-judge baseline and hybrid (done; an experiment, the app is unchanged)
 
-- [ ] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
-      cannot parse
+- [x] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
+      cannot parse (`experiments/judge.py`, Claude Haiku 5.5)
+- [x] Held-out ProcessBench, scored once (2,439 solutions), strict threshold chosen on dev: the judge alone blocks
+      89.0% of wrong and 2.3% of correct solutions; the hybrid 89.5% and 5.0%. The hybrid is not better than the
+      judge, so it was not added to the app
+- [ ] Repeat on answers no model can have seen in training (phase 12's teacher-labelled set)
 
 ## Phase 15: Matrices and proofs (done, release v1.7.0)
 
