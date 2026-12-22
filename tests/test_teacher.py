@@ -279,3 +279,14 @@ def test_cli_end_to_end(tmp_path, monkeypatch, capsys):
     assert "already in a batch" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="error"):
         cli.main(["import", str(tmp_path / "missing.csv")])
+
+
+def test_generate_with_claude_batches():
+    def run(requests, purpose):
+        assert all("temperature" not in p and p["system"] == pool.TUTOR_PROMPT for p in requests.values())
+        return {k: {"text": "" if k == "q1-0" else "2x = 4\nx = 2"} for k in requests}  # one reply was cut off
+
+    recs = pool.generate_claude([{"question": "Solve 2x = 4", "topic": "algebra"}, {"question": "cut"}, {"other": 1}],
+                                model="claude-haiku-5-5", run_batch=run)
+    assert [(r["question"], r["steps"], r["source"], r["topic"]) for r in recs] == [
+        ("Solve 2x = 4", ["2x = 4", "x = 2"], "claude-haiku-5-5", "algebra")]

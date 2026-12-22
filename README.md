@@ -44,7 +44,7 @@ Read these with three caveats, all spelled out in the results doc:
 - **HG-Bench is synthetic**, and its families are the ones the verifiers support. Perfect in-scope
   numbers show the verifiers handle these problem types across notations. They do not show every tutor
   answer is covered.
-- **Out-of-scope problems** (word problems, geometry, most counting) come back `unverified`. They are
+- **Out-of-scope problems** (geometry, most counting, and word problems unless translation is switched on) come back `unverified`. They are
   sent to review (risk 0.50-0.59) and never auto-approved or blocked, but they are not detected either.
   That is why Challenge recall was 82%, not 100%, in the frozen v1.0.0 run.
 
@@ -56,17 +56,17 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | v1.8.0 | v1.9.0 | **v1.9.1** |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | 3² | 3² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | v1.8.0 | v1.9.0 | v1.9.1 | **v1.10.0** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | **87.0%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | 3² | 3² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.9.1) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.10.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
@@ -76,7 +76,8 @@ solution, correctly as wrong (168 of 1,598 wrong solutions blocked, 167 before);
 change, and the other frozen test splits are identical. v1.8.0 (streaming) and v1.9.0 (teacher labelling) change no
 verdict: every frozen test aggregate is identical to v1.7.0. v1.9.1 fixes logarithms whose base is typed without an
 underscore (`log3(81)` was read as 81 ln 3, so a correct answer was judged wrong); none of the frozen sets
-writes logarithms that way, so their aggregates are again identical.
+writes logarithms that way, so their aggregates are again identical. v1.10.0 adds the word-problem translation below;
+it is off by default and off in this table, so nothing here changes.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -138,6 +139,23 @@ can be stopped and redone before the student sees anything ([API](#streaming)). 
 [docs/results.md](docs/results.md#streaming-verification).
 
 ![Live check: the tutor is stopped at a wrong expansion, after 68% of its answer was written](docs/assets/ui-live-check.png)
+
+### Word problems: a language model translates, the system solves
+
+Set `HG_FORMALIZER_MODEL=claude-haiku-5-5` and a key (`ANTHROPIC_API_KEY`) to switch it on; it is off by default. The
+model turns the *question* into a small program. It never sees the answer and never judges it. The system runs the
+program itself, and uses it only if it invents no number and three independent translations agree
+([how it works](docs/architecture.md#word-problems-optional)). On 278 held-out GSM8K answers from ProcessBench:
+
+| | Verifiers alone | With translation |
+|---|---|---|
+| Answers decided | 1.4% | **87.4%** |
+| Wrong answers blocked (of 147) | 2.7% | **78.2%** |
+| Correct answers blocked (of 131) | 0.0% | **3.8%** (5) |
+| Wrong answers approved as `correct` | 0 | **6** |
+
+Unlike the other verdicts these are not proofs: every translation can misread a question the same way. GSM8K is public,
+so new problems may be harder. The model cost about $0.0002 per question (three translations, batch price).
 
 ### Teacher-labelled real answers: ready for labels, none collected yet
 
@@ -346,7 +364,7 @@ tests/              pytest suite (parser security, verifiers, API, runner, bench
 
 ## Limitations
 
-- **Scope**: word problems, counting with conditions (adjacency, reflections, identical objects),
+- **Scope**: word problems (unless translation is switched on), counting with conditions (adjacency, reflections, identical objects),
   geometry, matrices with symbolic entries and proofs other than a chain of equalities (induction, cases,
   inequalities) are not verified beyond their arithmetic. Inequalities are verified in one
   variable over the reals (regions in the plane are out of scope); trigonometric equations only when SymPy

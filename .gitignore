@@ -47,3 +47,5 @@ experiments/results/feedback_disagreements.jsonl
 data/external/
 # Real tutor answers and teachers' labels stay local (roadmap phase 12; see docs/teacher_study.md)
 data/teacher/
+# Paid model replies and the spending ledger (experiments/llm_batch.py)
+data/llm/

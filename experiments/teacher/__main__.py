@@ -50,9 +50,15 @@ def cmd_import(args: argparse.Namespace) -> None:
 def cmd_generate(args: argparse.Namespace) -> None:
     key = os.environ.get(args.api_key_env) if args.api_key_env else None
     questions = _questions(args.file)
-    print(f"asking {args.model} at {args.base_url} for {args.samples} answer(s) to each of {len(questions)} questions")
-    records = pool.generate(questions, base_url=args.base_url, model=args.model, api_key=key, samples=args.samples,
-                            temperature=args.temperature)
+    claude = args.model.startswith("claude-") and not args.base_url
+    base_url = args.base_url or "http://localhost:11434/v1"
+    print(f"asking {args.model} at {'the Claude API' if claude else base_url} for {args.samples} answer(s) "
+          f"to each of {len(questions)} questions")
+    if claude:
+        records = pool.generate_claude(questions, model=args.model, samples=args.samples)
+    else:
+        records = pool.generate(questions, base_url=base_url, model=args.model, api_key=key, samples=args.samples,
+                                temperature=args.temperature)
     added = pool.add_to_pool(records)
     print(f"{len(records)} answers generated; {added} new -> {_rel(pool.POOL)}")
 
@@ -113,10 +119,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--source", default="import", help="the tutor model's name, if the file has no source column")
     p.add_argument("--redact", type=Path, help="a file of names (one per line) to replace with [name]")
     p.set_defaults(fn=cmd_import)
-    p = sub.add_parser("generate", help="ask a model served by an OpenAI-compatible endpoint for tutor answers")
+    p = sub.add_parser("generate", help="ask a Claude model or an OpenAI-compatible endpoint for tutor answers")
     p.add_argument("file", type=Path, help="questions: .txt (one per line), CSV or JSONL with a question column")
     p.add_argument("--model", required=True)
-    p.add_argument("--base-url", default="http://localhost:11434/v1", help="default: a local Ollama server (free)")
+    p.add_argument("--base-url", help="default: the Claude API for a claude-* model (paid, under the budget in "
+                   "experiments/llm_batch.py), otherwise a local Ollama server (free)")
     p.add_argument("--api-key-env", help="name of an environment variable holding the API key, if the server needs one")
     p.add_argument("--samples", type=int, default=1)
     p.add_argument("--temperature", type=float, default=0.7)

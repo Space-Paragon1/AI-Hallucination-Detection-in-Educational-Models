@@ -3,10 +3,8 @@
 This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes something
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
-**Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 15–17 are done
-(latest release v1.9.1). Phase 12's tooling is done; its labels need teachers. Phase 13's code is written and
-tested but not yet in the repository, because it cannot be measured without a paid API. Phase 14 needs a paid
-API. Results are in [docs/results.md](docs/results.md).
+**Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11, 13 and 15–17 are done
+(latest release v1.10.0). Phase 12's tooling is done; its labels need teachers. Phase 14 is being measured. Results are in [docs/results.md](docs/results.md).
 
 | | Phase | Name | Status |
 |---|---|---|---|
@@ -23,8 +21,8 @@ API. Results are in [docs/results.md](docs/results.md).
 | ✅ | 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
 | ✅ | 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
 | 🟡 | 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); **left:** labels need teachers |
-| 🟡 | 13 | Word problems via LLM formalization | code written and tested, kept aside; **left:** measure with a paid API, then release |
-| ⬜ | 14 | LLM-as-judge baseline and hybrid | **left:** needs a paid API |
+| ✅ | 13 | Word problems via LLM formalization | done (release v1.10.0) |
+| 🟡 | 14 | LLM-as-judge baseline and hybrid | code and dev run done; **left:** held-out run |
 | ✅ | 15 | Matrices and proofs | done (release v1.7.0) |
 | ✅ | 16 | Teacher dashboard | done (release v1.6.0) |
 | ✅ | 17 | Streaming verification | done (release v1.8.0) |
@@ -252,10 +250,7 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
       non-synthetic test set (needs teachers)
 - [ ] Later at scale (GSM8K / MATH subsets), with inter-annotator agreement
 
-## Phase 13: Word problems via LLM formalization (code written; measuring it needs a paid API)
-
-The code below is written and tested (708 backend tests pass with it), but it is kept outside the repository
-for now: it has only been run with scripted model replies, and nothing is released before it is measured.
+## Phase 13: Word problems via LLM formalization (done, release v1.10.0)
 
 - [x] A small program language for the translation (`name = expression`, `unknown x`, `equation: … = …`,
       `answer = …`), run without `eval` as exact numbers, with limits on size and exponents; the system's own
@@ -264,14 +259,17 @@ for now: it has only been run with scripted model replies, and nothing is releas
       conversion such as 60 minutes per hour) is refused
 - [x] Agreement: the question is translated several times (default 3) and used only if every translation
       runs and all agree on the value; otherwise the answer stays unverified
-- [x] Any OpenAI-compatible endpoint (key from `HG_FORMALIZER_API_KEY`); off unless configured; translations
+- [x] Claude through the Anthropic SDK, or any OpenAI-compatible endpoint; off unless configured; translations
       checked in the verification workers under their time limit, and cached
 - [x] Evaluation script for the 122 ProcessBench GSM8K dev answers: coverage, wrong answers blocked, right
       answers wrongly blocked, precision of "correct" verdicts, and a sweep of the agreement rule (dev only);
       every model reply cached so results can be reproduced without the model
-- [ ] Run it with a paid API on dev, choose the agreement rule, score the test split once, and release
+- [x] Paid calls through the Message Batches API (half price) with a ledger and a hard budget
+- [x] Run with Claude Haiku 5.5: on dev, wrong answers blocked went from 8% to 87% with no correct answer blocked; the
+      strictest rule (3 of 3 agree) was kept. Held-out (278 answers, scored once): 2.7% to 78.2% of wrong answers
+      blocked, 3.8% of correct answers blocked, 95.1% of `correct` verdicts right
 
-## Phase 14: LLM-as-judge baseline and hybrid (not started; needs a paid API)
+## Phase 14: LLM-as-judge baseline and hybrid (in progress)
 
 - [ ] An LLM judge as a comparison baseline, and a hybrid where the judge handles problems the verifiers
       cannot parse

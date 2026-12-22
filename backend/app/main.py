@@ -22,6 +22,7 @@ from backend.app.routers.feedback import router as feedback_router
 from backend.app.routers.report import router as report_router
 from backend.app.routers.score import router as score_router
 from backend.app.routers.stream import router as stream_router
+from backend.app.services.formalizer import from_settings
 from backend.app.services.scorer import Scorer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,6 +42,7 @@ PROBLEM_KINDS = [
     "trig",
     "matrix",
     "identity",
+    "word",
 ]
 
 
@@ -52,7 +54,8 @@ def _init_state(app: FastAPI) -> None:
     runner = AnalysisRunner(settings.verify_mode, settings.verify_workers, settings.verify_timeout_s)
     app.state.model = model
     app.state.runner = runner
-    app.state.scorer = Scorer(runner, model)
+    app.state.formalizer = from_settings(settings)
+    app.state.scorer = Scorer(runner, model, app.state.formalizer)
 
 
 @asynccontextmanager
@@ -119,6 +122,7 @@ def create_app() -> FastAPI:
             "model_loaded": model is not None,
             "model_version": model.version if model else None,
             "verify_mode": request.app.state.runner.mode,
+            "formalizer": getattr(getattr(request.app.state, "formalizer", None), "model", None),
         }
 
     @app.get("/v1/meta", response_model=MetaResponse, tags=["ops"])

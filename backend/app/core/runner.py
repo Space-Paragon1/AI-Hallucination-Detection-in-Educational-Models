@@ -86,11 +86,12 @@ class AnalysisRunner:
             return self._pool
 
     # -- execution ---------------------------------------------------------
-    def run(self, question: str, answer: str) -> Analysis:
-        return self.run_many([(question, answer)])[0]
+    def run(self, question: str, answer: str, formal: dict | None = None) -> Analysis:
+        return self.run_many([(question, answer, formal) if formal else (question, answer)])[0]
 
-    def run_many(self, items: list[tuple[str, str]]) -> list[Analysis]:
-        return self.call_many(analyze, items, lambda q, a, reason: timeout_analysis(q, a, self.timeout_s, reason))
+    def run_many(self, items: list[tuple]) -> list[Analysis]:
+        """``items`` are (question, answer) or (question, answer, formal) for a translated word problem."""
+        return self.call_many(analyze, items, lambda q, a, *rest: timeout_analysis(q, a, self.timeout_s, rest[-1]))
 
     def run_partial(self, question: str, text: str, done: bool = False) -> PartialAnalysis:
         """Streaming check of a partial answer (``core/streaming.py``), under the same time limit."""

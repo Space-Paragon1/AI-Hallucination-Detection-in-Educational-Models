@@ -122,6 +122,7 @@ TOPICS: dict[str, str] = {
     "trig": "Trigonometric equations",
     "matrix": "Matrices",
     "identity": "Proofs of identities",
+    "word": "Word problems",
     "unknown": "Other (not verified)",
 }
 

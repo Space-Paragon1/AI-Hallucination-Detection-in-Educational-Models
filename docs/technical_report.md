@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.9.1*
+*Technical report, v1.10.0*
 
 ## Abstract
 
@@ -455,9 +455,11 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
   or generation of answers, blind batches with two teachers per answer, a labelling tab, agreement
   (Krippendorff's alpha, Cohen's kappa), adjudication, and a held-out split the existing evaluators score.
   What it cannot provide is the teachers: no labels have been collected, so this limitation stands.
-- **Scope.** Word problems need semantic parsing of the question. A promising extension is an LLM that
-  translates the problem into a formal specification, which the existing verifiers then check, so the
-  LLM is never trusted to *judge* correctness itself. Counting with conditions, trigonometric equations
+- **Scope.** Word problems need semantic parsing of the question. Since v1.10.0 an LLM can translate the question into
+  a program that the system runs, so the LLM is never trusted to *judge* correctness itself (optional, off by default).
+  On 278 held-out GSM8K answers it raises wrong answers blocked from 2.7% to 78.2%, but 5 of 131 correct
+  answers are blocked and 6 wrong ones approved: agreement between translations does not rule out a shared
+  misreading, nor a wrong step before a right final number. Counting with conditions, trigonometric equations
   without a closed-form solution and integer conditions with further constraints ("x is even") are not
   modelled. Proofs other than a chain of equalities (induction, cases, inequalities) and matrices with
   symbolic or complex entries are not modelled either.

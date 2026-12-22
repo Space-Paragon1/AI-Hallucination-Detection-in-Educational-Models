@@ -46,6 +46,14 @@ class Settings:
     verify_mode: str = "process"
     verify_timeout_s: float = 5.0
     verify_workers: int = 2
+    # Word problems via LLM formalization (services/formalizer.py): off unless a model is set.
+    # A claude-* model needs no URL; any other needs an OpenAI-compatible one.
+    formalizer_url: str = ""
+    formalizer_model: str = ""
+    formalizer_api_key: str = field(default="", repr=False)
+    formalizer_samples: int = 3
+    formalizer_min_agree: int = 3
+    formalizer_timeout_s: float = 60.0
 
 
 @lru_cache(maxsize=1)
@@ -64,4 +72,10 @@ def get_settings() -> Settings:
         verify_mode=os.getenv("HG_VERIFY_MODE", "process").strip().lower(),
         verify_timeout_s=_env_float("HG_VERIFY_TIMEOUT_S", 5.0),
         verify_workers=_env_int("HG_VERIFY_WORKERS", 2),
+        formalizer_url=os.getenv("HG_FORMALIZER_URL", "").strip(),
+        formalizer_model=os.getenv("HG_FORMALIZER_MODEL", "").strip(),
+        formalizer_api_key=os.getenv("HG_FORMALIZER_API_KEY", ""),
+        formalizer_samples=_env_int("HG_FORMALIZER_SAMPLES", 3),
+        formalizer_min_agree=_env_int("HG_FORMALIZER_MIN_AGREE", 3),
+        formalizer_timeout_s=_env_float("HG_FORMALIZER_TIMEOUT_S", 60.0),
     )

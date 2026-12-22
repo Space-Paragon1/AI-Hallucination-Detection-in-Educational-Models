@@ -193,6 +193,32 @@ def generate(questions: list[dict], *, base_url: str, model: str, api_key: str |
     return out
 
 
+def generate_claude(questions: list[dict], *, model: str, samples: int = 1, run_batch=None) -> list[dict]:
+    """The same with a Claude model, through the Message Batches API and under the budget in ``llm_batch.py``.
+
+    Thinking is off, as in a tutor that starts to answer at once; that also leaves more natural mistakes.
+    """
+    if run_batch is None:
+        from experiments.llm_batch import run_batch
+    requests, owner = {}, {}
+    for i, row in enumerate(questions):
+        if q := _pick(row, _QUESTION_KEYS):
+            for k in range(samples):
+                owner[f"q{i}-{k}"] = (q, row)
+                requests[f"q{i}-{k}"] = {
+                    "model": model, "max_tokens": 3000, "system": TUTOR_PROMPT, "thinking": {"type": "disabled"},
+                    "messages": [{"role": "user", "content": q}],
+                }
+    replies = run_batch(requests, "tutor answers")
+    out = []
+    for cid, (q, row) in owner.items():  # a failed or cut-off reply has no text and is left out
+        if text := replies.get(cid, {}).get("text"):
+            rec = make_record(q, text, source=model, student_level=_pick(row, _LEVEL_KEYS), topic=_pick(row, ("topic",)))
+            if rec:
+                out.append(rec)
+    return out
+
+
 # --- batches ---------------------------------------------------------------------------------------
 
 def batched_ids(batch_dir: Path | None = None) -> set[str]:

@@ -20,6 +20,8 @@ Supported problem kinds
                        (see ``matrix.py``)
 ``identity``           "Prove / show / verify that L = R" for an algebraic or trigonometric identity
                        (see ``verifiers/identity.py``)
+``word``               a word problem with an accepted LLM translation into equations (see ``word.py``);
+                       only ``core/analysis.py`` builds it, never ``parse_problem``
 ``unknown``            anything else (word problems, proofs, ...)
 """
 
@@ -87,6 +89,8 @@ class Problem:
             return "algebra"
         if self.kind == "evaluate":
             return "arithmetic"
+        if self.kind == "word":
+            return "word_problem"
         return "unknown"
 
     def describe(self) -> str:
@@ -107,6 +111,8 @@ class Problem:
             return f"Solve {'the system ' if self.groups else ''}{', '.join(texts)} for {self.variable}"
         if self.kind == "value":
             return f"Find the {self.goal}"
+        if self.kind == "word":
+            return f"Word problem, translated into equations{' by ' + self.note if self.note else ''}"
         if self.kind == "matrix":
             from backend.app.symbolic.matrix import describe_task
 

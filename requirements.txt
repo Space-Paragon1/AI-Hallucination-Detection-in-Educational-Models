@@ -5,3 +5,5 @@ uvicorn[standard]>=0.30
 pydantic>=2.8,<3
 numpy>=1.26
 sympy>=1.12,<2
+# Only used when HG_FORMALIZER_MODEL names a Claude model (word problems).
+anthropic>=2.20,<3

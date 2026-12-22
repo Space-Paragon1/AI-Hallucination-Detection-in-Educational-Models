@@ -1,8 +1,8 @@
 {
  "split": "matrix_dev",
  "data_sha256": "c7d4255676cf",
- "model_version": "1.9.1+83df62bb3c5c",
- "verifier_code_version": "83df62bb3c5c",
+ "model_version": "1.10.0+f6f8b07d3254",
+ "verifier_code_version": "f6f8b07d3254",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

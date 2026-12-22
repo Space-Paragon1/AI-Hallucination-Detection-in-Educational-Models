@@ -142,6 +142,20 @@ See [teacher_study.md](teacher_study.md) for the protocol. No labels have been c
 | Build | `python -m experiments.teacher build` (`make teacher-status`) | `data/teacher/teacher_{dev,test}.jsonl`, `adjudication_queue.jsonl`, `experiments/results/teacher_agreement.json` |
 | Evaluate | `python -m experiments.external.eval_processbench --split teacher_dev` (test: once per release, `--freeze`) | `experiments/results/teacher_{split}[_{tag}].json` |
 
+## Word problems and the LLM judge (paid model calls)
+
+| Step | Command | Output |
+|---|---|---|
+| Spending so far | `python -m experiments.llm_batch` | the ledger, against the budget `HG_LLM_BUDGET_USD` (default $2.00) |
+| Word problems, development | `python -m experiments.formalize_eval --split pb_dev --model claude-haiku-5-5` | `experiments/results/formalize_pb_dev.json` |
+| Word problems, held-out, once per release | `... --split pb_test --freeze vX.Y.Z` | `experiments/results/formalize_pb_test_vX.Y.Z.json` |
+| Judge and hybrid, development | `python -m experiments.judge --split pb_dev` | `experiments/results/judge_pb_dev.low.json` |
+| Judge and hybrid, held-out, once per release | `python -m experiments.judge --split pb_test --freeze vX.Y.Z` | `experiments/results/judge_pb_test_vX.Y.Z.json` |
+
+The key is `ANTHROPIC_API_KEY`, from the environment or the git-ignored `.env`. Requests go through the Message
+Batches API at half price; a batch that could take the total over the budget is refused before it is sent. Replies are
+kept in the git-ignored `data/llm/`, so a rerun costs nothing (`--offline` never calls the model).
+
 ## Streaming verification
 
 | Step | Command | Output |

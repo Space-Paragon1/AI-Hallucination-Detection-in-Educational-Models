@@ -21,12 +21,24 @@ from backend.app.core.schemas import (
 )
 from backend.app.core.scoring import score
 from backend.app.policy.decision import decide, guidance_for, reasons_from_analysis
+from backend.app.services.formalizer import Formalizer, check_program
 
 
 class Scorer:
-    def __init__(self, runner: AnalysisRunner, model: RiskModel | None):
+    def __init__(self, runner: AnalysisRunner, model: RiskModel | None, formalizer: Formalizer | None = None):
         self.runner = runner
         self.model = model
+        self.formalizer = formalizer
+
+    def _check_programs(self, pairs: list[tuple[str, str]]) -> list[dict]:
+        return self.runner.call_many(check_program, pairs, lambda _q, _p, reason: {"status": "invalid", "error": reason})
+
+    def formalized(self, question: str, answer: str, analysis: Analysis) -> Analysis:
+        """Re-run the analysis of a question no verifier understood with an accepted LLM translation of it."""
+        if self.formalizer is None or analysis.problem_kind != "unknown" or analysis.problem_summary.startswith("verification "):
+            return analysis
+        formal = self.formalizer.formalize(question, self._check_programs).for_analysis()
+        return self.runner.run(question, answer, formal) if formal else analysis
 
     def build_response(self, analysis: Analysis, student_level: str | None, started: float, request_id: str | None) -> ScoreResponse:
         risk = score(analysis, self.model)
@@ -63,7 +75,7 @@ class Scorer:
 
     def score_one(self, question: str, answer: str, student_level: str | None, request_id: str | None = None) -> ScoreResponse:
         started = time.perf_counter()
-        analysis = self.runner.run(question, answer)
+        analysis = self.formalized(question, answer, self.runner.run(question, answer))
         return self.build_response(analysis, student_level, started, request_id)
 
     def score_partial(
@@ -92,6 +104,8 @@ class Scorer:
     def score_many(self, items: list[tuple[str, str, str | None]], request_id: str | None = None) -> list[ScoreResponse]:
         started = time.perf_counter()
         analyses = self.runner.run_many([(q, a) for q, a, _ in items])
+        if self.formalizer is not None:
+            analyses = [self.formalized(q, a, an) for an, (q, a, _) in zip(analyses, items, strict=True)]
         return [
             self.build_response(analysis, level, started, request_id)
             for analysis, (_, _, level) in zip(analyses, items, strict=True)

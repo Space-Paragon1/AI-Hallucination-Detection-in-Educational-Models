@@ -470,7 +470,7 @@ _SUBSTITUTION = re.compile(r"\b(?:substitut\w*|plug\w*|check\w*|verif\w*|test\w*
 
 
 def verify_steps(problem: Problem, answer: str) -> StepReport:
-    if problem.kind == "unknown":
+    if problem.kind in ("unknown", "word"):
         return verify_arithmetic(answer, problem.raw)
     if problem.kind == "trig" or (problem.kind == "value" and problem.relations):
         from backend.app.symbolic.trig import TrigAbstain

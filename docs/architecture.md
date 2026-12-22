@@ -113,6 +113,20 @@ only whitelisted node types, and that no side effect occurs.
 | `HG_VERIFY_TIMEOUT_S` | `5` | per-request verification deadline |
 | `HG_MAX_QUESTION_CHARS`, `HG_MAX_ANSWER_CHARS`, `HG_MAX_BATCH_ITEMS` | 2000, 6000, 100 | request limits |
 | `HG_MAX_REPORT_ITEMS` | 500 | answers per class report |
+| `HG_FORMALIZER_MODEL` | empty (off) | model that translates word problems; `claude-*` uses the Claude API, anything else needs a URL |
+| `HG_FORMALIZER_API_KEY` | empty | key for it; for Claude, `ANTHROPIC_API_KEY` is used if this is empty |
+| `HG_FORMALIZER_URL` | empty | OpenAI-compatible endpoint for a model that is not `claude-*` |
+| `HG_FORMALIZER_SAMPLES`, `HG_FORMALIZER_MIN_AGREE` | 3, 3 | translations per question, and how many must agree |
+| `HG_FORMALIZER_TIMEOUT_S` | 60 | per request to the model |
+
+### Word problems (optional)
+
+With `HG_FORMALIZER_MODEL` set, a question no verifier understands is sent to that model, which translates it into a
+small program (`services/formalizer.py`). Only the question leaves the server, never the student's or the tutor's
+answer. `symbolic/word.py` runs the program without `eval`, as exact numbers, in the verification workers. It is used
+only if every translation runs, none contains a number the question does not state, and all agree on the value; the
+answer's final value is then checked like any other value problem. Otherwise, and whenever the model cannot be reached,
+the answer stays `unverified`. Outcomes are cached in memory, so a question asked again costs nothing.
 
 ## Frontend
 

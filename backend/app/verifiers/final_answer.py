@@ -566,7 +566,7 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
             result = _verify_system(problem, region, answer_norm)
         elif problem.kind in ("derivative", "integral", "definite_integral", "limit"):
             result = _verify_calculus(problem, region, answer_norm)
-        elif problem.kind == "value":
+        elif problem.kind in ("value", "word"):
             result = _verify_value(problem, region, answer_norm)
         else:
             result = _verify_expression(problem, region)
@@ -575,7 +575,7 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
 
     if (
         result.check.status == PASS
-        and problem.kind in ("equation", "evaluate", "system", "value")
+        and problem.kind in ("equation", "evaluate", "system", "value", "word")
         and _APPROX_RE.search(region.text)
     ):
         result.extra.append(

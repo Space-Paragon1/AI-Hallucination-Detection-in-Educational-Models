@@ -10,9 +10,11 @@ import time
 from dataclasses import dataclass, field
 
 from backend.app.features.text_features import text_features
+from backend.app.symbolic.equivalence import pretty
 from backend.app.symbolic.extract import split_steps
 from backend.app.symbolic.normalize import normalize_text
-from backend.app.symbolic.problem import parse_problem
+from backend.app.symbolic.problem import Problem, parse_problem
+from backend.app.symbolic.word import ProgramError, run_program
 from backend.app.verifiers.base import FAIL, INCONCLUSIVE, PASS, WARN, Check
 from backend.app.verifiers.final_answer import verify_final_answer
 from backend.app.verifiers.steps import LOST_ROOTS, verify_steps
@@ -116,9 +118,33 @@ def timeout_analysis(question: str, answer: str, timeout_s: float, reason: str =
     )
 
 
-def analyze(question: str, answer: str) -> Analysis:
+def _formal_problem(problem: Problem, question: str, formal: dict) -> tuple[Problem, Check | None]:
+    """A word problem with an accepted LLM translation (``services/formalizer.py``) becomes a value
+    problem whose value is computed here, from the program, by ``symbolic/word.py``."""
+    try:
+        result = run_program(formal["program"], question)
+    except (ProgramError, KeyError, TypeError, ValueError, ZeroDivisionError, NotImplementedError, RecursionError):
+        return problem, None
+    if not result.grounded:
+        return problem, None
+    word = Problem("word", raw=problem.raw, expr=result.value, goal="answer computed from the translated problem",
+                   note=formal.get("model", ""))
+    program = "; ".join(result.lines)
+    check = Check(
+        "formalization", PASS,
+        f"An LLM translated the question into equations ({formal.get('agree', 1)} of {formal.get('samples', 1)} "
+        f"translations agree); solving them gives {pretty(result.value)}: {program}",
+        expected=pretty(result.value),
+    )
+    return word, check
+
+
+def analyze(question: str, answer: str, formal: dict | None = None) -> Analysis:
     t0 = time.perf_counter()
     problem = parse_problem(question)
+    formal_check = None
+    if formal and problem.kind == "unknown":
+        problem, formal_check = _formal_problem(problem, question, formal)
     t1 = time.perf_counter()
     final = verify_final_answer(problem, answer)
     t2 = time.perf_counter()
@@ -135,7 +161,7 @@ def analyze(question: str, answer: str) -> Analysis:
         if lost:
             step_checks = [c for c in step_checks if c not in lost]
             failed = {c.step for c in step_checks if c.status == FAIL and c.step is not None}
-    checks = [final.check, *final.extra, *step_checks]
+    checks = [final.check, *final.extra, *step_checks, *([formal_check] if formal_check else [])]
     step_texts = split_steps(normalize_text(answer))
     steps = [
         StepTrace(i, text, "fail" if i in failed else ("pass" if i in verified else "unchecked"))

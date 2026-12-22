@@ -345,6 +345,9 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.10.0": "Word problems (roadmap phase 13): a language model translates the question into a small program that the "
+    "system runs; used only if it invents no number and every translation agrees; optional and off by default (no verdict "
+    "changes when it is off)",
     "1.9.1": "Logarithm bases typed without an underscore (log2(8), log3 81), as a subscript or after a coefficient "
     "(2log_2(x)) are read as bases; log3(81) used to be read as 81 ln 3, so correct answers were judged incorrect",
     "1.9.0": "Teacher labelling (roadmap phase 12): import or generate real tutor answers, blind per-teacher "
@@ -702,6 +705,75 @@ def teacher_section(runs: list[tuple[str, dict]]) -> list[str]:
     return [*lines, ""]
 
 
+def _judge_ci(res: dict, system: str, key: str) -> str:
+    ci = ((res.get("ci95") or {}).get(system) or {}).get(key)
+    return f" [{100 * ci[0]:.1f}, {100 * ci[1]:.1f}]" if ci else ""
+
+
+def word_section(runs: list[tuple[str, dict]]) -> list[str]:
+    """Word problems translated by an LLM (roadmap phase 13), frozen test runs."""
+    if not runs:
+        return []
+    lines = [
+        "## Word problems translated by a language model",
+        "",
+        "Optional and off by default (`HG_FORMALIZER_MODEL`). A language model translates the *question* into a small",
+        "program; it never sees the answer and never judges it. The system runs the program itself and compares the",
+        "result with the answer's final value. A translation is used only if it invents no number and every one of",
+        "several independent translations agrees. The set is ProcessBench's GSM8K part; the agreement rule and the",
+        "reading of number words were fixed on dev.",
+        "",
+        "| Release | Model | n | | Decided | Wrong blocked | Correct blocked | `correct` verdicts that are right |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for version, res in runs:
+        o = res["overall"]
+        for when, name in (("before", "verifiers alone"), ("after", "with translation")):
+            m = o[when]
+            right = "—" if m["correct_precision"] is None else f"{_pct(m['correct_precision'])} of {m['n_correct_verdicts']}"
+            lines.append(f"| v{version} | {res['model'].split('.f')[0]} | {o['n']} | {name} | {_pct(m['coverage'])} | "
+                         f"{_pct(m['blocked_error'])} | {_pct(m['blocked_correct'])} | {right} |")
+    o = runs[-1][1]["overall"]
+    status = ", ".join(f"{n} {s}" for s, n in o["translation_status"].items())
+    return [*lines, "", f"Translations in the latest run, by answer ({runs[-1][1]['samples']} per question, {runs[-1][1]['min_agree']} must agree): "
+                        f"{status}. GSM8K is public, so the model may have seen these problems in training; new problems can be harder to translate.", ""]
+
+
+JUDGE_SYSTEMS = [("verifiers", "Verifiers alone"), ("judge", "LLM judge alone"), ("hybrid", "Hybrid: verifiers, then judge"),
+                 ("judge_strict", "Judge, strict threshold"), ("hybrid_strict", "Hybrid, strict threshold")]
+
+
+def judge_section(runs: list[tuple[str, dict]]) -> list[str]:
+    """An LLM judge and the hybrid (roadmap phase 14), the latest frozen test run."""
+    if not runs:
+        return []
+    version, res = runs[-1]
+    lines = [
+        "## A language model as the judge, and a hybrid",
+        "",
+        f"`{res['model']}` ({res['effort']} effort) reads the question and the numbered steps and names the first wrong step.",
+        "The hybrid keeps the verifiers' verdict where they reach one and uses the judge elsewhere. The strict variants act",
+        "only on a judge probability at or above a threshold chosen on dev to block at most 3% of correct solutions.",
+        f"ProcessBench test, v{version}, {res['n']} of {res['n_split']} solutions, scored once; 95% intervals over problems.",
+        "",
+        "| System | Decided | Wrong blocked | Correct blocked | Error verdicts that are right | First wrong step exact | ProcessBench F1 |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for key, name in JUDGE_SYSTEMS:
+        m = res["overall"][key]
+        lines.append(f"| {name} | {_pct(m['coverage'])} | {_pct(m['blocked_error'])}{_judge_ci(res, key, 'blocked_error')} | "
+                     f"{_pct(m['blocked_correct'])}{_judge_ci(res, key, 'blocked_correct')} | {_pct(m['precision_error'])}{_judge_ci(res, key, 'precision_error')} | "
+                     f"{_pct(m['step_exact_when_caught'])} | {m['processbench_f1']:.3f} |")
+    d = (res.get("ci95") or {}).get("hybrid_minus_judge")
+    if d:
+        lines += ["", "Hybrid minus judge, paired on the same problems, 95% interval in percentage points: wrong blocked "
+                      f"[{100 * d['blocked_error'][0]:+.1f}, {100 * d['blocked_error'][1]:+.1f}], correct blocked "
+                      f"[{100 * d['blocked_correct'][0]:+.1f}, {100 * d['blocked_correct'][1]:+.1f}]."]
+    return [*lines, "", "ProcessBench and its labels have been public since December 2024, so a recent model may have seen them: read the",
+            "judge's figures as an upper bound. A judge's verdict is an opinion, without the proof a verifier's verdict carries,",
+            "and it costs a paid request for every answer.", ""]
+
+
 def streaming_section(runs: list[tuple[str, str, dict]]) -> list[str]:
     if not runs:
         return []
@@ -763,6 +835,8 @@ def render(
     identity: list[tuple[str, dict]] | None = None,
     streaming: list[tuple[str, str, dict]] | None = None,
     teacher: list[tuple[str, dict]] | None = None,
+    word: list[tuple[str, dict]] | None = None,
+    judge: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -900,6 +974,8 @@ def render(
     lines += cond_section(cond or [])
     lines += matrix_section(matrix or [])
     lines += identity_section(identity or [])
+    lines += word_section(word or [])
+    lines += judge_section(judge or [])
     lines += streaming_section(streaming or [])
     lines += teacher_section(teacher or [])
     lines += [
@@ -939,7 +1015,7 @@ def main() -> None:
             frozen, current, train_m, load_processbench(), load_inequality(), load_value(),
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
             load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
-            load_frozen("teacher", "teacher_test"),
+            load_frozen("teacher", "teacher_test"), load_frozen("formalize", "pb_test"), load_frozen("judge", "pb_test"),
         ),
         encoding="utf-8",
     )
