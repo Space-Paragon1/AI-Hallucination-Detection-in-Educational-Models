@@ -345,6 +345,9 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.11.0": "School questions: sums and counts over a range, arithmetic and geometric sequences, number bases, a "
+    "trigonometric value from a quadrant, k-letter words; factoring must be complete and a rationalized answer must have no "
+    "root below",
     "1.10.1": "A plain log is read as base 10 or natural, whichever the question means (natural in calculus, base 10 elsewhere; "
     "an answer right in only the unlikely reading goes to a person); log(100) = 2 used to be judged incorrect",
     "1.10.0": "Word problems (roadmap phase 13): a language model translates the question into a small program that the "
@@ -551,6 +554,19 @@ IDENTITY_ERRORS = {
 }
 
 
+SCHOOL_ERRORS = {
+    "term_lost / term_extra / start_outside": "one multiple too few or too many, the first one outside the range",
+    "half_forgotten / count_for_sum / last_for_sum": "n(a + l) without the half, a count or the last term given for a sum",
+    "n_for_n_minus_1 / added_for_multiplied": "a + nd for the nth term, a geometric sequence continued by adding",
+    "read_backwards / remainder_slip / zero_dropped": "remainders read top to bottom, one wrong remainder, a zero left out",
+    "sign_ignored / swapped / double_value": "the sign of the quadrant ignored, sin and cos exchanged, 2 tan A for tan 2A",
+    "signs / wrong_pair / stopped_early": "signs of the factors, a pair with the right product and the wrong sum, not fully factored",
+    "sum_of_squares / conjugate_missing / root_left": "b² + c²d below, the conjugate missing above, a root left below",
+    "repeats_ignored / all_letters / distinct_only": "repeated letters counted as different, all letters used, repeats never used",
+    "final_transcription": "a correct derivation copied out wrongly",
+}
+
+
 def _generated_section(title: str, intro: list[str], where: str, errors: dict, runs: list[tuple[str, dict]], note: list[str]) -> list[str]:
     if not runs:
         return []
@@ -653,6 +669,25 @@ def identity_section(runs: list[tuple[str, dict]]) -> list[str]:
     )
 
 
+def school_section(runs: list[tuple[str, dict]]) -> list[str]:
+    return _generated_section(
+        "School questions",
+        [
+            "The kinds of question the system could not read in the AI-labelled development answers:",
+            "sums and counts of multiples, odd or even integers in a range; terms and sums of arithmetic and geometric",
+            "sequences; conversion between number bases (digits are compared as a numeral, so 5623 in base 7 is not the",
+            "number 5623); a trigonometric value from another one and the quadrant; words of k letters from a word with",
+            "repeated letters. Two checks of form are new: a factored answer must be fully factored, and a rationalized one",
+            "must have no root in its denominator. A range whose ends could count or not, with different answers, and a",
+            "value that depends on a quadrant the question does not give are left unverified.",
+        ],
+        "data/school/",
+        SCHOOL_ERRORS,
+        runs,
+        ["**A specification test, not an accuracy estimate** (generator and verifier written together, fixed on dev)."],
+    )
+
+
 STREAMING_SPLITS = [
     ("test", "HG-Bench test"),
     ("test_ood", "HG-Bench test-OOD"),
@@ -663,6 +698,7 @@ STREAMING_SPLITS = [
     ("cond_test", "Systems, integer conditions"),
     ("matrix_test", "Matrices"),
     ("identity_test", "Proofs of identities"),
+    ("school_test", "School questions"),
 ]
 
 
@@ -854,7 +890,7 @@ def judge_unseen_section(runs: list[tuple[str, dict]]) -> list[str]:
 def streaming_section(runs: list[tuple[str, str, dict]]) -> list[str]:
     if not runs:
         return []
-    first = min(v for _, v, _ in runs)
+    first = min((v for _, v, _ in runs), key=lambda v: tuple(map(int, v.split("."))))
     lines = [
         "## Streaming verification",
         "",
@@ -916,6 +952,7 @@ def render(
     judge: list[tuple[str, dict]] | None = None,
     judge_unseen: list[tuple[str, dict]] | None = None,
     ai_labels: list[tuple[str, dict]] | None = None,
+    school: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -1053,6 +1090,7 @@ def render(
     lines += cond_section(cond or [])
     lines += matrix_section(matrix or [])
     lines += identity_section(identity or [])
+    lines += school_section(school or [])
     lines += word_section(word or [])
     lines += judge_section(judge or [])
     lines += judge_unseen_section(judge_unseen or [])
@@ -1072,7 +1110,8 @@ def render(
         "- **Scope.** Linear and quadratic equations, 2×2 linear systems, arithmetic, polynomial expansion, derivatives,",
         "  integrals (indefinite and definite), limits, one-variable inequalities and their systems, trigonometric",
         "  equations, value problems (number theory, goals over solutions, function values, extreme values, plain",
-        "  counting, integer conditions), matrices and proofs of identities. Everything else is *unverified*: it",
+        "  counting, integer conditions, ranges, sequences, number bases), matrices and proofs of identities.",
+        "  Everything else is *unverified*: it",
         "  is routed to a human, never auto-approved, but it is also not detected. On real solutions (ProcessBench)",
         "  that is still about nine answers in ten.",
         "- **Real solutions.** ProcessBench (above) is real LLM output, but competition math rather than tutoring. A",
@@ -1098,6 +1137,7 @@ def main() -> None:
             load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
             load_frozen("teacher", "teacher_test"), load_frozen("formalize", "pb_test"), load_frozen("judge", "pb_test"),
             load_frozen("judge", "gen_test"), ai_labels=load_frozen("ai_labels", "ai_test"),
+            school=load_frozen("school", "school_test"),
         ),
         encoding="utf-8",
     )

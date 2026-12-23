@@ -4,7 +4,7 @@ This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes 
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
 **Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 13–17 are done
-(latest release v1.10.1). Phase 12's tooling and an AI-labelled stand-in are done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
+(latest release v1.11.0). Phase 12's tooling and an AI-labelled stand-in are done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
 
 | | Phase | Name | Status |
 |---|---|---|---|
@@ -332,3 +332,9 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
       the tutor at a confirmed error
 - [x] `experiments/streaming_eval.py`: replays every answer step by step and measures early catches,
       the share written at the alert, false alerts and agreement with the finished verdict
+
+## After phase 17: fixes and more question types
+
+- [x] v1.10.1: a plain `log` is read as base 10 or natural, whichever the question means (`log(100) = 2`)
+- [x] v1.11.0: sums and counts over a range, sequences, number bases, trigonometric values from a quadrant, k-letter
+      words; factored answers must be fully factored, rationalized ones free of roots below (`data/school/`, seven families)

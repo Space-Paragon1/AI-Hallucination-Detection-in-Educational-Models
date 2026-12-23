@@ -130,6 +130,16 @@ Same script and metrics, not used for training.
 
 Same script and metrics, not used for training.
 
+## School questions
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Generate (seed 2033) | `python -m experiments.benchmark.school` | `data/school/school_dev.jsonl`, `school_test.jsonl`, `manifest.json` |
+| 2. Development | `make eval-school` | `experiments/results/school_school_dev.json` |
+| 3. Held-out run, once per release | `python -m experiments.external.eval_processbench --split school_test --freeze vX.Y.Z` | `experiments/results/school_school_test_vX.Y.Z.json` |
+
+As for the other generated sets: same script and metrics, no step-location metrics, not used for training.
+
 ## Teacher-labelled real tutor answers
 
 See [teacher_study.md](teacher_study.md) for the protocol. No teacher labels have been collected yet; labels given by AI models are a separate set (`build --ai`,

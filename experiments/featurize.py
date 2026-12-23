@@ -37,6 +37,9 @@ DATA_DIRS = {
     "matrix_test": REPO / "data" / "matrices",
     "identity_dev": REPO / "data" / "identities",
     "identity_test": REPO / "data" / "identities",
+    # School questions (v1.11 family set, `python -m experiments.benchmark.school`)
+    "school_dev": REPO / "data" / "school",
+    "school_test": REPO / "data" / "school",
     # Real tutor answers labelled by teachers (roadmap phase 12; `python -m experiments.teacher build`, not versioned)
     "teacher_dev": REPO / "data" / "teacher",
     "teacher_test": REPO / "data" / "teacher",
@@ -50,7 +53,7 @@ HG_SPLITS = ["train", "dev", "dev_ood", "test", "test_ood", "challenge"]
 # ProcessBench (downloaded by `make processbench`, not committed) is featurized by eval_processbench.
 SPLITS = [*HG_SPLITS, "pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test", "trig_dev", "trig_test", "cond_dev",
           "cond_test", "matrix_dev", "matrix_test", "identity_dev", "identity_test", "teacher_dev", "teacher_test",
-          "ai_dev", "ai_test"]
+          "ai_dev", "ai_test", "school_dev", "school_test"]
 _SOURCE_GLOBS = ["backend/app/symbolic/*.py", "backend/app/verifiers/*.py", "backend/app/features/*.py", "backend/app/core/analysis.py"]
 
 

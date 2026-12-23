@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.10.1*
+*Technical report, v1.11.0*
 
 ## Abstract
 
@@ -16,8 +16,8 @@ hallucinated answers without blocking any correct answer. The previous version o
 reported AUROC 1.000 on a leaky split, scores AUROC 0.48 to 0.50 on the same data. On 72 hand-written
 tutor answers that include out-of-scope problems, recall is 81.8% with no correct answer blocked; every
 miss is an out-of-scope problem routed to human review. On 2,439 held-out real LLM solutions to competition
-problems (ProcessBench), the scope is the limit: the guard decides 10.5% of solutions and blocks 10.5% of
-wrong ones; 87.0% of its error verdicts are right, 3.0% of correct solutions are blocked, and three wrong
+problems (ProcessBench), the scope is the limit: the guard decides 10.6% of solutions and blocks 10.6% of
+wrong ones; 87.1% of its error verdicts are right, 3.0% of correct solutions are blocked, and three wrong
 solutions in 2,439 are labelled correct (most likely a right final number after a wrong step). A second small model,
 trained on real solutions, orders the answers it cannot decide for review (AUROC 0.57 → 0.76).
 
@@ -279,6 +279,20 @@ blocked and 98.4% of wrong answers are. The misses are wrong arithmetic inside "
 the arithmetic check skips because on real solutions such lines are often trials. Like the inequality set,
 this is a specification test; the real-world effect is the ProcessBench result in §6.
 
+*School questions (v1.11.0).* The AI-labelled development answers ([teacher_study.md](teacher_study.md)) showed which everyday questions were
+still unread. `symbolic/school.py` adds them under the same scope rule: sums and counts over a range, terms
+and sums of arithmetic and geometric sequences, number bases, a trigonometric value from another one and the
+quadrant, and words of k letters from a word with repeats (an exponential generating function). Three choices
+matter. A range is computed with and without its ends and claimed only if both give the same number, since
+"between 7 and 70" does not say. A trigonometric value is computed for every quadrant the question allows and
+claimed only if they agree. A number in another base is compared digit by digit as a numeral: 5623 in base 7
+is a right answer to "convert 2026", although 5623 ≠ 2026. Two checks of *form* were added, because an answer
+can be equal to the question and still not answer it: a factored polynomial must have no factor that splits
+further over the integers, and a rationalized fraction no root below. Where the form is debatable, such as a
+common number left in a bracket, (2x − 2)(x − 2), the answer goes to a person. On the generated test set (1,676 answers,
+scored once) every answer is judged rightly, a specification test like the others. On ProcessBench test three more
+solutions are decided, all rightly; on the 74 held-out AI-labelled answers nothing changes, as none is of a new type.
+
 ## 9. Trigonometric equations, systems and integer conditions
 
 **Periodic sets.** A trigonometric equation has infinitely many solutions, and tutors write them in many
@@ -442,7 +456,7 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
 
 ## 14. Limitations and next steps
 
-- **Coverage of real solutions.** On ProcessBench the verifiers decide 10.5% of solutions. Most of the
+- **Coverage of real solutions.** On ProcessBench the verifiers decide 10.6% of solutions. Most of the
   rest is counting with conditions, geometry and case analysis, which need a formalization step
   (an LLM that translates, never judges) rather than more patterns.
 - **A right number after a wrong step.** For value problems a `correct` verdict means the final number is

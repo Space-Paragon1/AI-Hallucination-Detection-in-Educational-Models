@@ -164,7 +164,8 @@ def main() -> None:
     parser.add_argument("--split", default="pb_dev", choices=["pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test",
                                                               "trig_dev", "trig_test", "cond_dev", "cond_test", "matrix_dev",
                                                               "matrix_test", "identity_dev", "identity_test", "teacher_dev",
-                                                              "teacher_test", "ai_dev", "ai_test"])
+                                                              "teacher_test", "ai_dev", "ai_test", "school_dev",
+                                                              "school_test"])
     parser.add_argument("--freeze", metavar="TAG", help="write a frozen, never-overwritten result file")
     parser.add_argument("--n-boot", type=int, default=1000)
     args = parser.parse_args()
@@ -175,7 +176,7 @@ def main() -> None:
     print_summary(res)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     prefix = {"pb": "processbench", "ineq": "inequality", "value": "value", "trig": "trig", "cond": "conditions", "matrix": "matrix",
-              "identity": "identity", "teacher": "teacher", "ai": "ai_labels"}[args.split.split("_")[0]]
+              "identity": "identity", "teacher": "teacher", "ai": "ai_labels", "school": "school"}[args.split.split("_")[0]]
     (RESULTS_DIR / f"{prefix}_{args.split}.json").write_text(json.dumps(res, indent=1) + "\n")
     if args.freeze:
         path = RESULTS_DIR / f"{prefix}_{args.split}_{args.freeze}.json"

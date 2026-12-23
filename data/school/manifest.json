@@ -1,0 +1,94 @@
+{
+  "seed": 2033,
+  "splits": {
+    "school_dev": {
+      "n": 1118,
+      "sha256_16": "3dee45fdd9c48d43",
+      "label_counts": {
+        "0": 560,
+        "1": 558
+      },
+      "families": {
+        "range_sum": 160,
+        "sequence": 160,
+        "base": 160,
+        "quadrant": 160,
+        "factor": 160,
+        "rationalize": 160,
+        "k_letters": 158
+      },
+      "error_types": {
+        "none": 560,
+        "start_outside": 15,
+        "term_lost": 17,
+        "final_transcription": 178,
+        "half_forgotten": 9,
+        "term_extra": 14,
+        "count_for_sum": 10,
+        "n_for_n_minus_1": 35,
+        "added_for_multiplied": 3,
+        "last_for_sum": 11,
+        "remainder_slip": 27,
+        "read_backwards": 19,
+        "zero_dropped": 3,
+        "swapped": 23,
+        "double_value": 15,
+        "sign_ignored": 11,
+        "signs": 27,
+        "wrong_pair": 9,
+        "stopped_early": 16,
+        "sum_of_squares": 21,
+        "root_left": 20,
+        "conjugate_missing": 24,
+        "all_letters": 16,
+        "repeats_ignored": 19,
+        "distinct_only": 16
+      }
+    },
+    "school_test": {
+      "n": 1676,
+      "sha256_16": "ea14d61f54096324",
+      "label_counts": {
+        "0": 840,
+        "1": 836
+      },
+      "families": {
+        "range_sum": 240,
+        "sequence": 240,
+        "base": 240,
+        "quadrant": 240,
+        "factor": 239,
+        "rationalize": 240,
+        "k_letters": 237
+      },
+      "error_types": {
+        "none": 840,
+        "start_outside": 34,
+        "term_lost": 18,
+        "final_transcription": 260,
+        "count_for_sum": 15,
+        "term_extra": 25,
+        "half_forgotten": 14,
+        "last_for_sum": 19,
+        "n_for_n_minus_1": 41,
+        "added_for_multiplied": 12,
+        "read_backwards": 25,
+        "remainder_slip": 41,
+        "zero_dropped": 17,
+        "swapped": 33,
+        "sign_ignored": 13,
+        "double_value": 28,
+        "wrong_pair": 27,
+        "signs": 30,
+        "stopped_early": 20,
+        "conjugate_missing": 35,
+        "root_left": 27,
+        "sum_of_squares": 28,
+        "distinct_only": 16,
+        "repeats_ignored": 34,
+        "all_letters": 24
+      }
+    }
+  },
+  "question_overlap": 0
+}

@@ -1,4 +1,4 @@
-# Model card: Hallucination Guard risk model v1.10.1
+# Model card: Hallucination Guard risk model v1.11.0
 
 Format after Mitchell et al., *Model Cards for Model Reporting*. The deployed artifact is
 `backend/models/risk_model.json`; its `version`, `training` and `metrics` fields are written by
@@ -64,11 +64,11 @@ Frozen first evaluation of the held-out data. The full deployed system is the mo
 | Challenge (n = 72) | 0.986 [0.957, 0.998] | 81.8% [67.7, 93.8] | 0.0% [0, 0] | 15.4% | 0.010 |
 
 **Real LLM solutions.** On 2,439 held-out ProcessBench solutions (competition math, expert labels), the
-v1.10.1 system with word-problem translation off (identical to v1.7.0, which caught one more wrong solution than v1.5.0 and v1.6.0; the rounded figures are unchanged) has error verdicts that are right 87.0% of the time, 3.0% of correct solutions are blocked, and three
+v1.11.0 system with word-problem translation off (three more solutions decided than v1.7.0 to v1.10.1, all rightly) has error verdicts that are right 87.1% of the time, 3.0% of correct solutions are blocked, and three
 wrong solutions are labelled `correct` (most likely a right final number after a wrong step; 0 in v1.1.0 and
-v1.2.0, 1 in v1.3.0 and v1.4.0). It decides only 10.5% of solutions. The risk's AUROC there was 0.57 up to
+v1.2.0, 1 in v1.3.0 and v1.4.0). It decides only 10.6% of solutions. The risk's AUROC there was 0.57 up to
 v1.3.0, because the synthetic-data model barely ranks answers the verifiers could not check; with the review
-section it is **0.757** [0.737, 0.778] (grouped cross-validation on dev had predicted 0.80). This is why the risk of an
+section it is **0.759** [0.738, 0.779] (grouped cross-validation on dev had predicted 0.80). This is why the risk of an
 `unverified` answer is confined to [0.50, 0.59] since v1.1.0. In v1.0.0 the model extrapolated to about
 0.8 and blocked 54% of correct solutions. Details are in [results.md](results.md).
 

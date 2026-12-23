@@ -34,6 +34,7 @@ from backend.app.symbolic.extract import Chain, extract_chains, split_steps, ste
 from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.parser import MathParseError, parse_math
 from backend.app.symbolic.problem import Problem
+from backend.app.symbolic.school import BaseTask
 from backend.app.verifiers.base import FAIL, WARN, Check
 
 _CALC_NOTATION = re.compile(r"d\s*/\s*d\s*[a-z]|\bd[a-z]\b\s*$|∫|\blim\b|'|_")
@@ -498,6 +499,8 @@ def verify_steps(problem: Problem, answer: str) -> StepReport:
         except (MathParseError, ValueError, TypeError, ZeroDivisionError, NotImplementedError, RecursionError,
                 AttributeError, sp.MatrixError):
             return verify_arithmetic(answer, problem.raw)
+    if problem.kind == "value" and isinstance(problem.payload, BaseTask):
+        return StepReport([], set(), set(), len(extract_chains(answer)), 0)  # "2026 = 5623" is right here
     if problem.kind == "value":
         return _merge(verify_arithmetic(answer, problem.raw), verify_value_steps(problem, answer))
     if problem.kind == "inequality":

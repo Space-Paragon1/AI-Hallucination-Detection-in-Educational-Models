@@ -1,8 +1,8 @@
 {
  "split": "ai_dev",
  "data_sha256": "5fc0b3534b61",
- "model_version": "1.10.0+f6f8b07d3254",
- "verifier_code_version": "f6f8b07d3254",
+ "model_version": "1.11.0+39860d78dabb",
+ "verifier_code_version": "39860d78dabb",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7
@@ -11,11 +11,11 @@
   "n": 26,
   "n_problems": 22,
   "error_rate": 0.15384615384615385,
-  "coverage": 0.46153846153846156,
+  "coverage": 0.7692307692307693,
   "verdicts": {
    "correct": {
     "error": 0,
-    "correct": 11
+    "correct": 19
    },
    "incorrect": {
     "error": 1,
@@ -27,7 +27,7 @@
    },
    "unverified": {
     "error": 3,
-    "correct": 11
+    "correct": 3
    }
   },
   "precision_error_verdict": 1.0,
@@ -35,8 +35,8 @@
   "recall_error_verdict": 0.25,
   "blocked_error": 0.25,
   "blocked_correct": 0.0,
-  "flagged_correct": 0.5,
-  "auroc": 0.9147727272727273,
+  "flagged_correct": 0.13636363636363635,
+  "auroc": 0.9545454545454546,
   "processbench_f1": 0.0,
   "processbench_acc_error": 0.0,
   "processbench_acc_correct": 1.0,
@@ -44,7 +44,7 @@
   "step_not_after_gold_when_flagged": 0.0,
   "ci95": {
    "auroc": [
-    0.7683676582761251,
+    0.8571428571428571,
     1.0
    ],
    "blocked_error": [
@@ -56,8 +56,8 @@
     0.0
    ],
    "flagged_correct": [
-    0.25,
-    0.7619047619047619
+    0.0,
+    0.3181818181818182
    ]
   }
  },
@@ -66,11 +66,11 @@
    "n": 16,
    "n_problems": 16,
    "error_rate": 0.1875,
-   "coverage": 0.4375,
+   "coverage": 0.6875,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 7
+     "correct": 11
     },
     "incorrect": {
      "error": 0,
@@ -82,7 +82,7 @@
     },
     "unverified": {
      "error": 3,
-     "correct": 6
+     "correct": 2
     }
    },
    "precision_error_verdict": null,
@@ -90,8 +90,8 @@
    "recall_error_verdict": 0.0,
    "blocked_error": 0.0,
    "blocked_correct": 0.0,
-   "flagged_correct": 0.46153846153846156,
-   "auroc": 0.8974358974358975,
+   "flagged_correct": 0.15384615384615385,
+   "auroc": 0.9487179487179487,
    "processbench_f1": 0.0,
    "processbench_acc_error": 0.0,
    "processbench_acc_correct": 1.0,
@@ -99,7 +99,7 @@
    "step_not_after_gold_when_flagged": null,
    "ci95": {
     "auroc": [
-     0.6666666666666666,
+     0.8,
      1.0
     ],
     "blocked_error": [
@@ -111,8 +111,8 @@
      0.0
     ],
     "flagged_correct": [
-     0.21392857142857144,
-     0.7333333333333333
+     0.0,
+     0.36363636363636365
     ]
    }
   },
@@ -120,11 +120,11 @@
    "n": 10,
    "n_problems": 10,
    "error_rate": 0.1,
-   "coverage": 0.5,
+   "coverage": 0.9,
    "verdicts": {
     "correct": {
      "error": 0,
-     "correct": 4
+     "correct": 8
     },
     "incorrect": {
      "error": 1,
@@ -136,7 +136,7 @@
     },
     "unverified": {
      "error": 0,
-     "correct": 5
+     "correct": 1
     }
    },
    "precision_error_verdict": 1.0,
@@ -144,7 +144,7 @@
    "recall_error_verdict": 1.0,
    "blocked_error": 1.0,
    "blocked_correct": 0.0,
-   "flagged_correct": 0.5555555555555556,
+   "flagged_correct": 0.1111111111111111,
    "auroc": 1.0,
    "processbench_f1": 0.0,
    "processbench_acc_error": 0.0,
@@ -165,19 +165,21 @@
      0.0
     ],
     "flagged_correct": [
-     0.2222222222222222,
-     0.8888888888888888
+     0.0,
+     0.375
     ]
    }
   }
  },
  "problem_kinds": {
-  "unknown": 14,
-  "value": 3,
-  "evaluate": 2,
+  "value": 8,
+  "unknown": 6,
+  "evaluate": 3,
   "integral": 2,
   "equation": 2,
   "trig": 2,
-  "matrix": 1
+  "matrix": 1,
+  "system": 1,
+  "simplify": 1
  }
 }

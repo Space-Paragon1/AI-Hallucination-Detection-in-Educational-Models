@@ -317,6 +317,7 @@ def _parse_integral(q: str) -> Problem | None:
     return Problem("integral", raw=q, variable=symbol, expr=expr)
 
 
+_SYSTEM_SIZE = re.compile(r"\b\d\s*(?:x|×|\*|by|-by-)\s*\d\s+(?=(?:linear\s+)?system\b)", re.I)  # "the 3x3 linear system"
 _PROSE_IN_EXPR = re.compile(r"\b(?:of|the|as|when|for|where|and|is|at|by|with)\b", re.I)
 
 
@@ -349,7 +350,7 @@ def _parse_limit(q: str) -> Problem | None:
 
 def _parse_evaluate(q: str) -> Problem | None:
     m = re.search(
-        r"^(?:please\s+)?(?P<verb>evaluate|compute|calculate|simplify|expand|factor|find\s+the\s+value\s+of|what\s+is)\s*(?:the\s+expression)?\s*:?\s*(?P<e>.+?)\s*[?.]?$",
+        r"^(?:please\s+)?(?P<verb>evaluate|compute|calculate|simplify|expand|factor(?:\s+(?:completely|fully))?(?:\s+over\s+the\s+integers)?|rationalize(?:\s+the\s+denominator(?:\s+of)?)?|find\s+the\s+value\s+of|what\s+is)\s*(?:the\s+(?:expression|fraction))?\s*:?\s*(?P<e>.+?)\s*[?.]?$",
         q.strip(),
         re.I,
     )
@@ -375,7 +376,11 @@ def _parse_evaluate(q: str) -> Problem | None:
         expr = parse_math(_clean_expr_text(expr_text))
     except MathParseError:
         return None
-    goal = verb if verb in ("expand", "factor") else "simplify"
+    if verb.startswith("rationalize") or re.search(r"\brationaliz", q, re.I):
+        if expr.free_symbols:
+            return Problem("unknown", raw=q, note="rationalizing an expression with letters")
+        return Problem("evaluate", raw=q, expr=expr, goal="rationalize")
+    goal = "factor" if verb.startswith("factor") else "expand" if verb == "expand" else "simplify"
     if expr.free_symbols:
         return Problem("simplify", raw=q, expr=expr, variables=tuple(sorted(expr.free_symbols, key=lambda s: s.name)), goal=goal)
     return Problem("evaluate", raw=q, expr=expr, goal="evaluate")
@@ -542,6 +547,7 @@ def parse_problem(question: str) -> Problem:
     if matrix is not None:
         return Problem("matrix", raw=normalize_text(question), goal=matrix.goal, payload=matrix)
     q = normalize_text(question)
+    q = _SYSTEM_SIZE.sub("", q)
     q = re.sub(r"^\s*solve\s*:\s*(?=(?:differentiate|compute|evaluate|find|integrate)\b)", "", q, flags=re.I)
     if not q:
         return Problem("unknown", raw=question, note="empty question")
@@ -593,13 +599,14 @@ _KIND_WORDS = {
                           "on", "for", "if", "where", "given", "function"},
     "limit": {"limit", "as", "approaches", "goes", "tends", "to", "when", "from", "left", "right", "negative",
               "positive", "function"},
-    "evaluate": {"evaluate", "simplify", "expression", "numerical", "following"},
+    "evaluate": {"evaluate", "simplify", "expression", "numerical", "following", "rationalize", "denominator", "fraction", "by",
+                 "rationalizing"},
     "inequality": {"solve", "for", "inequality", "inequalities", "all", "real", "values", "numbers", "number",
                    "which", "that", "such", "satisfy", "satisfies", "satisfying", "solution", "solutions", "set",
                    "interval", "notation", "write", "using", "in", "following", "system", "both", "simultaneously",
                    "begin", "end", "cases", "compound"},
     "simplify": {"simplify", "expand", "factor", "completely", "fully", "expression", "following", "multiply",
-                 "out"},
+                 "out", "over", "integers", "polynomial"},
     "trig": {"solve", "for", "if", "all", "real", "solution", "solutions", "general", "values", "angle", "angles",
              "equation", "in", "on", "over", "within", "interval", "between", "where", "with", "such", "that",
              "which", "satisfy", "satisfies", "satisfying", "degrees", "degree", "radians", "radian", "numbers",

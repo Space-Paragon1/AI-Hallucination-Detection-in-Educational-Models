@@ -56,17 +56,17 @@ solutions written by real LLMs to GSM8K, MATH, OlympiadBench and Omni-MATH probl
 the first wrong step. Changes are made on a 30% dev split. The 70% test split (2,439 solutions) is scored
 once per release and frozen.
 
-| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | v1.8.0 | v1.9.0 | v1.9.1 | v1.10.0 | **v1.10.1** |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | **87.0%** |
-| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | **3.0%** |
-| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | 3² | 3² | 3² | 3² | **3²** |
-| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.5%** |
-| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | **0.757** |
+| ProcessBench test (held-out) | v1.0.0 | v1.1.0 | v1.2.0 | v1.3.0 | v1.4.0 | v1.5.0 | v1.6.0 | v1.7.0 | v1.8.0 | v1.9.0 | v1.9.1 | v1.10.0 | v1.10.1 | **v1.11.0** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Error verdicts that are right | 64.3% | 88.2% | 87.9% | 87.2% | 87.2% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | 87.0% | **87.1%** |
+| Correct solutions blocked | 54.0% | 2.3% | 2.4% | 2.6% | 2.6% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | 3.0% | **3.0%** |
+| Wrong solutions approved as `correct` | 4 | 0 | 0 | 1² | 1² | 3² | 3² | 3² | 3² | 3² | 3² | 3² | 3² | **3²** |
+| Wrong solutions blocked | 65.2%¹ | 8.9% | 9.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.6%** |
+| Solutions the verifiers could decide | 17.4% | 7.8% | 8.1% | 9.4% | 9.4% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | 10.5% | **10.6%** |
+| Risk score ranks wrong above right (AUROC) | 0.558 | 0.562 | 0.564 | 0.573 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | 0.757 | **0.759** |
 
 ¹ v1.0.0 blocked most solutions it could not check, right or wrong alike.
-² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.10.1) solutions labelled `correct`. ProcessBench counts a solution as
+² Of 57 (v1.3.0, v1.4.0) and 63 (v1.5.0 to v1.10.1) and 65 (v1.11.0) solutions labelled `correct`. ProcessBench counts a solution as
 wrong if any step is wrong, even when the final answer is right. Each release that checks the final answer
 of more problems also approves more of these; on dev the pattern appears as a step that drops a root
 (`y = √36 = 6`, losing `y = −6`) before a right final answer. Test solutions are not inspected, so this cause
@@ -78,7 +78,8 @@ verdict: every frozen test aggregate is identical to v1.7.0. v1.9.1 fixes logari
 underscore (`log3(81)` was read as 81 ln 3, so a correct answer was judged wrong); none of the frozen sets
 writes logarithms that way, so their aggregates are again identical. v1.10.0 adds the word-problem translation below;
 it is off by default and off in this table, so nothing here changes. v1.10.1 reads a plain `log` in either of its two
-meanings (base 10 at school, natural in calculus): `log(100) = 2` used to be judged wrong. No frozen aggregate changes.
+meanings (base 10 at school, natural in calculus): `log(100) = 2` used to be judged wrong. No frozen aggregate changes. v1.11.0 (school questions) decides three more ProcessBench test
+solutions, all rightly: two more correct ones approved and one more wrong one blocked.
 
 Most errors in competition math are in reasoning the verifiers cannot check (counting arguments, geometry,
 proofs). Those solutions come back `unverified` and go to a person. When the guard does name an error, it
@@ -106,6 +107,12 @@ stays unverified. On a generated set of eight families (1,920 held-out answers),
 no correct answer is blocked and 98.4% of wrong ones are; the misses are wrong steps inside "Substitute:"
 lines, which the arithmetic check skips on purpose. On ProcessBench dev, coverage rose from 8.8% to 11.0%
 with no new false alarm. See [docs/results.md](docs/results.md#value-problems).
+
+v1.11.0 adds everyday school questions: sums and counts over a range, arithmetic and geometric sequences, number
+bases, a trigonometric value from a quadrant, and k-letter words. It also checks form: a factored answer must be fully
+factored and a rationalized one must have no root below. On a generated set (1,676 held-out answers, seven families) every
+answer is judged rightly; that shows the verifier meets its specification, not how accurate it is on real answers. See
+[docs/results.md](docs/results.md#school-questions).
 
 ### Trigonometric equations, systems and integer conditions
 
@@ -187,8 +194,9 @@ yet, so no result from this set is reported. Protocol and guide for teachers:
 [docs/teacher_study.md](docs/teacher_study.md).
 
 As a stand-in, two AI models (Claude Opus 5.6 and Sonnet 5.6) labelled 100 tutor answers written by Claude Haiku 5.5. **No
-person has checked these labels.** On the 74 held-out answers v1.10.0 blocks 6 of 18 wrong ones (33%, 95% interval 13 to
-58%) and none of 56 correct ones; all 17 answers it approves are right, and 51 are left for a person.
+person has checked these labels.** On the 74 held-out answers v1.11.0 blocks 6 of 18 wrong ones (33%, 95% interval 13 to
+58%) and none of 56 correct ones; all 17 answers it approves are right, and 51 are left for a person. v1.10.0
+gave the same figures: none of these 74 questions is of a type added in v1.11.0.
 [Method and limits](docs/teacher_study.md#ai-labelled-round-december-2026).
 
 ![Label tab: a teacher marks an answer wrong and clicks its first wrong step; the system's verdict is never shown](docs/assets/ui-label.png)
@@ -299,6 +307,7 @@ The v0.2 routes `POST /score` and `POST /feedback` still work and return a super
 | Limits (finite, ±∞, one-sided) | wrong value, false "does not exist", 0/0 misread |
 | Inequalities in one variable: linear, compound (`-3 < 2x + 1 ≤ 7`), `\|x − a\|`, quadratic, rational | sign not reversed after dividing by a negative, endpoint wrongly included, one case of an absolute value, "and" for "or", the inside for the outside, an invalid step with a right answer |
 | Value problems: gcd, lcm, remainders, digits, divisors; sum / product / largest / number of solutions; an expression given equations; function values; minimum and maximum; plain counting | wrong number; a root that is not one (`x = 4` when the roots are 2 and 3) anywhere in the work; a wrong completed square; lcm for gcd, `n!` without dividing for repeated letters, a circle counted as a row |
+| School questions: sums and counts of multiples, odd or even integers in a range; arithmetic and geometric sequences; number bases; a trig value from a quadrant; k-letter words; factoring and rationalizing | one term too many or too few, `a + nd` for the nth term, remainders read backwards, the quadrant's sign ignored, 2 tan A for tan 2A, repeated letters counted as different, an answer not fully factored or with a root still below |
 | Trigonometric equations (sin, cos, tan; linear, double angle, quadratic in one function) on an interval or in general, radians or degrees | a solution in the wrong quadrant or missing, a period too short (`kπ` for `2kπ`) or too long, a solution outside the interval, degrees for radians, one period given as the general solution |
 | Systems of inequalities; integer conditions (smallest / largest integer, how many integers, their sum) | one inequality only, the union for the intersection, the boundary of a strict inequality as the answer, excluded endpoints counted, `b − a` for `b − a + 1` |
 | Matrices: products and expressions (AB, 2A − B, A^T B, A^(-1)); determinant, inverse, transpose, trace, rank, eigenvalues | an entry-by-entry product, BA for AB, a product of mismatched sizes, ad + bc, cofactor signs, the adjugate not divided by the determinant, an inverse of a singular matrix, the diagonal as eigenvalues |
@@ -376,6 +385,7 @@ data/trig/          trigonometric-equation evaluation set (generated; dev and te
 data/conditions/    systems and integer-conditions evaluation set (generated; dev and test)
 data/matrices/      matrix evaluation set (generated; dev and test)
 data/identities/    proofs-of-identities evaluation set (generated; dev and test)
+data/school/        school-question evaluation set (generated; dev and test)
 data/external/      ProcessBench, downloaded by `make processbench` (not committed)
 data/teacher/       real tutor answers and teachers' labels (local only, not committed)
 experiments/        benchmark generator, featurize, train, evaluate, report, retrain_from_feedback

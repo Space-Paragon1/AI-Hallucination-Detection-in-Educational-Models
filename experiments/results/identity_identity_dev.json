@@ -1,8 +1,8 @@
 {
  "split": "identity_dev",
  "data_sha256": "825bd1b107e4",
- "model_version": "1.10.1+8dda6883c6f5",
- "verifier_code_version": "8dda6883c6f5",
+ "model_version": "1.11.0+39860d78dabb",
+ "verifier_code_version": "39860d78dabb",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

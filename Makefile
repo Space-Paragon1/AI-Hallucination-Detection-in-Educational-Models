@@ -3,7 +3,7 @@ PY ?= $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 NPM ?= npm
 
 .DEFAULT_GOAL := help
-.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real eval-ineq eval-values eval-trig eval-cond eval-matrix eval-identity teacher-status eval-teacher up down clean
+.PHONY: help setup lint test test-fast api web dev smoke benchmark featurize baseline train evaluate report reproduce retrain processbench eval-real eval-ineq eval-values eval-trig eval-cond eval-matrix eval-identity eval-school teacher-status eval-teacher up down clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-11s\033[0m %s\n", $$1, $$2}'
@@ -91,6 +91,10 @@ eval-matrix: ## Regenerate the matrix set and evaluate on its dev split
 eval-identity: ## Regenerate the proofs-of-identities set and evaluate on its dev split
 	$(PY) -m experiments.benchmark.identities
 	$(PY) -m experiments.external.eval_processbench --split identity_dev
+
+eval-school: ## Regenerate the school-question set and evaluate on its dev split
+	$(PY) -m experiments.benchmark.school
+	$(PY) -m experiments.external.eval_processbench --split school_dev
 
 teacher-status: ## Teacher labelling: pool, batches, labels and the last agreement figures
 	$(PY) -m experiments.teacher status

@@ -13,6 +13,7 @@ number *derived* from it:
 - extreme values: "the maximum value of 4(x + 7)(2 - x) over all real numbers x"
 - counting, in the plain textbook forms: arrangements of the letters of a word, n people in a row or
   around a table (rotations equivalent), a committee of k from n, k distinct offices from n people
+- sums over ranges, sequences, number bases, trigonometric values from a quadrant: see ``school.py``
 - integer conditions on an inequality or a system of them: "the smallest integer x such that
   3x - 5 > 10", "how many integers satisfy |x - 2| < 4", "the sum of all integers satisfying ..."
 
@@ -1022,7 +1023,9 @@ def _integer_condition(q: str) -> Problem | None:
 def parse_value(q: str) -> Problem | None:
     """A ``value`` problem for the normalized question ``q``; ``None`` if no pattern applies, and an
     ``unknown`` problem (with the reason) if a pattern applies but the question cannot be decided."""
-    for parser in (_number_theory, _counting, _integer_condition, _function_value, _equation_goal, _extreme_value):
+    from backend.app.symbolic.school import PARSERS  # school.py builds on this module
+
+    for parser in (*PARSERS, _number_theory, _counting, _integer_condition, _function_value, _equation_goal, _extreme_value):
         try:
             problem = parser(q)
         except _Abstain as exc:

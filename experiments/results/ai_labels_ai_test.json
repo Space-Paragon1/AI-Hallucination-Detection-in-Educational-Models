@@ -1,8 +1,8 @@
 {
  "split": "ai_test",
  "data_sha256": "6796fe47bf52",
- "model_version": "1.10.0+f6f8b07d3254",
- "verifier_code_version": "f6f8b07d3254",
+ "model_version": "1.11.0+39860d78dabb",
+ "verifier_code_version": "39860d78dabb",
  "thresholds": {
   "warn": 0.4,
   "block": 0.7

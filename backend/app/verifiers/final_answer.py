@@ -7,7 +7,7 @@ includes the verified answer so a tutor can correct the student-facing response.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import sympy as sp
 
@@ -32,6 +32,7 @@ from backend.app.symbolic.extract import (
 from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.parser import MathParseError, parse_math
 from backend.app.symbolic.problem import Problem
+from backend.app.symbolic.school import BaseTask
 from backend.app.verifiers.base import FAIL, INCONCLUSIVE, PASS, WARN, Check
 
 _APPROX_RE = re.compile(r"\b(?:close\s+to|about|approximately|approx\.?|roughly|around|nearly)\b|≈", re.I)
@@ -435,9 +436,91 @@ def _verify_calculus(problem: Problem, region: FinalRegion, answer_norm: str) ->
     )
 
 
+def _splits(expr: sp.Expr) -> bool | None:
+    """Can this polynomial be factored further over the rationals? None: not a polynomial."""
+    symbols = sorted(expr.free_symbols, key=lambda s: s.name)
+    if not symbols or not expr.is_polynomial(*symbols):
+        return None
+    try:
+        factors = sp.factor_list(expr)[1]
+    except sp.PolynomialError:
+        return None
+    return sum(power for _, power in factors) > 1
+
+
+def _common_number(expr: sp.Expr) -> bool:
+    """A numeric factor is left inside: 2x - 4."""
+    return abs(sp.factor_terms(expr).as_coeff_Mul()[0]) != 1
+
+
+_NUMBER_OUTSIDE = re.compile(r"(?<![\w^.])\d+\s*\*?\s*[a-z]?\s*\(|\)\s*\*\s*\d")
+# "1/2 sqrt(2)" is half of the root, so a number between "/" and the root needs the bracket: 1/(2 sqrt(2)).
+_ROOT_BELOW = re.compile(r"/\s*(?:sqrt|\(+[^()/]*sqrt)")
+
+
+def _wrong_form(problem: Problem, claim: _Value) -> tuple[str, str] | None:
+    """An answer equal to the expression but not in the form asked for: (status, why), or None if it is fine."""
+    if problem.goal == "rationalize":
+        if _ROOT_BELOW.search(claim.text):
+            return FAIL, "is equal to the original expression, but its denominator still has a root"
+        return None
+    if problem.goal != "factor" or not _splits(problem.expr):
+        return None
+    factors = [f.as_base_exp()[0] for f in sp.Mul.make_args(claim.expr)]
+    one_bracket = re.fullmatch(r"\s*-?\d+\s*\*?\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*", claim.text)  # "2(x^2 + 10x + 24)"
+    if any(_splits(f) for f in factors):
+        if isinstance(claim.expr, sp.Add) and "(" in claim.text and not one_bracket:
+            return INCONCLUSIVE, "is equal to the original expression, but it is not clear whether it is fully factored"
+        return FAIL, "is equal to the original expression, but it is not fully factored"
+    # SymPy multiplies "2(x - 1)" out, so a number written before a bracket is looked for in the text.
+    if any(f.free_symbols and _common_number(f) for f in factors) and not _NUMBER_OUTSIDE.search(claim.text):
+        return INCONCLUSIVE, "is equal to the original expression, but a common number can still be taken out of a bracket"
+    return None
+
+
+def _verify_base(problem: Problem, region: FinalRegion, answer: str) -> FinalResult:
+    """The digits of a number in another base: "5623", "5623_7", "5623 (base 7)", "0x7EA"."""
+    task = problem.payload
+    correction = f"{task.digits} (base {task.base})"
+    text = region.text.translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")) if "_" in region.text else _SUBSCRIPTS.sub(
+        lambda m: "_" + m.group(0).translate(str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")), region.text)
+    if re.fullmatch(r"\s*(?:0x)?[0-9a-f]+\s*\.?\s*", text) and task.base > 10:
+        text = re.sub(r"[a-f]", lambda m: m.group(0).upper(), text)
+    if task.base in (2, 16):
+        text = re.sub(r"(?<![\w])((?:[0-9A-F]{4}|[01]{1,3})(?:\s[0-9A-F]{4})+)(?!\w)", lambda m: m.group(1).replace(" ", ""), text)
+    claims = []
+    for m in _BASE_CLAIM.finditer(text):
+        base = next((int(b) for b in (m.group("sub"), m.group("base")) if b), None)
+        if base in (None, task.base):
+            claims.append((m.group("digits").upper().lstrip("0") or "0", base))
+    named = [d for d, b in claims if b == task.base]
+    digits = named or [d for d, _ in claims]
+    if not digits:
+        return FinalResult(Check("final_answer", INCONCLUSIVE, "Could not find the claimed number."), correction=correction, source=region.source)
+    claimed = digits[-1]
+    ok = claimed == task.digits
+    unclear = region.source in ("last_relation", "last_line") and re.search(rf"(?<![\w.]){task.digits}(?![\w.]*\w)", answer)
+    if not ok and (task.digits in digits or unclear):
+        # "1101 (check: 8 + 4 + 1 = 13)": the right digits are there, so which number is the answer is not clear.
+        return FinalResult(Check("final_answer", INCONCLUSIVE, "The final answer states several numbers.", observed=claimed),
+                           correction=correction, claimed=claimed, source=region.source)
+    msg = f"Verified: the {problem.goal} is {task.digits}." if ok else f"The {problem.goal} is {task.digits}, but the answer claims {claimed}."
+    return FinalResult(Check("final_answer", PASS if ok else FAIL, msg, expected=correction, observed=claimed),
+                       correction=correction, claimed=claimed, source=region.source)
+
+
+_SUBSCRIPTS = re.compile(r"[₀-₉]+")
+_BASE_CLAIM = re.compile(
+    r"(?<![\w.])(?<!base )(?<!base-)(?:0[xbo])?(?P<digits>\d[0-9A-F]*|[A-F]+\d[0-9A-F]*|[A-F]{2,})(?![\w.]*[g-zG-Z])(?![\d.]*\s*%)"
+    r"(?:_\s*[{(]?\s*(?P<sub>\d+)\s*[)}]?|\s*,?\s*\(?\s*(?:in\s+)?base[- ]\s*(?P<base>\d+)\s*\)?)?"
+)
+
+
 def _verify_expression(problem: Problem, region: FinalRegion) -> FinalResult:
     letters = frozenset(v.name for v in problem.variables)
     numeric = problem.kind == "evaluate"
+    if problem.goal == "factor":  # "the factors are (x + 2) and (x + 3)": their product is the claim
+        region = replace(region, text=re.sub(r"\)\s*(?:,\s*and|,|and)\s*\(", ")(", region.text))
     claim = _claim_expression(region, letters, want_numeric=numeric)
     truth = problem.expr
     if numeric:
@@ -453,6 +536,10 @@ def _verify_expression(problem: Problem, region: FinalRegion) -> FinalResult:
     ok = values_match(claim.expr, truth, claim.decimals) if numeric else exprs_equivalent(claim.expr, truth, real_only=True)
     if ok is None:
         return FinalResult(Check("final_answer", INCONCLUSIVE, "Could not decide whether the result is correct.", observed=claim.text), correction=correction, claimed=claim.text, source=region.source)
+    form = _wrong_form(problem, claim) if ok else None
+    if form:
+        return FinalResult(Check("final_answer", form[0], f"{claim.text} {form[1]}. The full answer is {correction}.", expected=correction,
+                                 observed=claim.text), correction=correction, claimed=claim.text, source=region.source)
     noun = "value" if numeric else "simplified expression"
     msg = (
         f"Verified: {claim.text} is equal to the original expression."
@@ -566,6 +653,8 @@ def verify_final_answer(problem: Problem, answer: str) -> FinalResult:
             result = _verify_system(problem, region, answer_norm)
         elif problem.kind in ("derivative", "integral", "definite_integral", "limit"):
             result = _verify_calculus(problem, region, answer_norm)
+        elif problem.kind == "value" and isinstance(problem.payload, BaseTask):
+            result = _verify_base(problem, region, answer_norm)
         elif problem.kind in ("value", "word"):
             result = _verify_value(problem, region, answer_norm)
         else:

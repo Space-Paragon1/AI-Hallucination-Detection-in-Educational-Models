@@ -343,7 +343,7 @@ def normalize_text(text: str) -> str:
         text = text.replace(src, dst)
     text = _SUPERSCRIPT_RUN.sub(lambda m: "^(" + m.group(0).translate(_SUPERSCRIPTS) + ")", text)
     text = re.sub(r"√\s*\(", "sqrt(", text)
-    text = re.sub(r"√\s*([0-9A-Za-z.]+)", r"sqrt(\1)", text)
+    text = re.sub(r"√\s*([0-9A-Za-z.]*[0-9A-Za-z])", r"sqrt(\1)", text)
     text = _strip_markdown(text)
     text = _LATEX_THOUSANDS.sub(r"\1", text)
     text = _THOUSANDS.sub(lambda m: m.group(1) + m.group(2).replace(",", ""), text)

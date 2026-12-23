@@ -82,7 +82,10 @@ study, kept apart in `data/teacher/ai/`, in the splits `ai_dev` and `ai_test`, a
   other 35, and every judgement about a step, rest on the two models alone.
 - **Result, held out, scored once with v1.10.0:** of 74 answers, 6 of 18 wrong ones blocked (33%, 95% interval 13 to 58%),
   0 of 56 correct ones blocked (a true rate up to about 6% is still possible), and all 17 approved answers right. 51 of 74
-  were not decided and would go to a person. The 26 dev answers led to no change in the verifiers.
+  were not decided and would go to a person. v1.11.0 gives exactly the same figures.
+- **What the dev answers were used for:** the question types added in v1.11.0 were chosen from the 26 dev answers. Decided
+  dev answers rose from 46% to 77%, still with no wrong decision, but the held-out figure stayed at 31%: none of the 74
+  held-out questions is of a new type. The dev gain is what tuning on dev looks like, not an estimate of the effect elsewhere.
 - **What it does not show:** that teachers would agree. Both labellers come from the same family as the tutor and may
   share its blind spots; agreement between them is not agreement between people. Phase 12 still needs teachers.
 
