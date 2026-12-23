@@ -345,6 +345,8 @@ RELEASE_CHANGES = {
     "1.5.0": "Trigonometric equations (solutions on an interval or the general solution, radians or degrees, "
     "families such as π/6 + 2kπ compared as periodic sets), systems of inequalities, integer conditions (the smallest "
     "integer, how many integers, their sum); arithmetic with degrees; a superset step must keep the solution's boundary",
+    "1.10.1": "A plain log is read as base 10 or natural, whichever the question means (natural in calculus, base 10 elsewhere; "
+    "an answer right in only the unlikely reading goes to a person); log(100) = 2 used to be judged incorrect",
     "1.10.0": "Word problems (roadmap phase 13): a language model translates the question into a small program that the "
     "system runs; used only if it invents no number and every translation agrees; optional and off by default (no verdict "
     "changes when it is off)",

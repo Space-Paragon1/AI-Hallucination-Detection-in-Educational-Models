@@ -4,7 +4,7 @@ This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes 
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
 **Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 13–17 are done
-(latest release v1.10.0). Phase 12's tooling and an AI-labelled stand-in are done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
+(latest release v1.10.1). Phase 12's tooling and an AI-labelled stand-in are done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
 
 | | Phase | Name | Status |
 |---|---|---|---|

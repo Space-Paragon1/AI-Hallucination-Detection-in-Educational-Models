@@ -1,6 +1,6 @@
 # Hallucination Guard: verifying AI math tutor answers with symbolic evidence and calibrated risk
 
-*Technical report, v1.10.0*
+*Technical report, v1.10.1*
 
 ## Abstract
 

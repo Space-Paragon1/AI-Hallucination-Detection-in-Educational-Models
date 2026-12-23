@@ -87,7 +87,7 @@ _LATEX_SIMPLE = [
     (r"\\approx", "≈"),
     (r"\\int", "∫"),
     (r"\\lim", "lim"),
-    (r"\\(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|ln|log|exp)\b", r"\1"),
+    (r"\\(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|sec|csc|cot|ln|log|lg|exp)\b", r"\1"),
     (r"\\(?:,|;|!|:|quad|qquad)", " "),
     (r"\\(?:displaystyle|textstyle)", ""),
     (r"\\mathrm\{d\}", "d"),

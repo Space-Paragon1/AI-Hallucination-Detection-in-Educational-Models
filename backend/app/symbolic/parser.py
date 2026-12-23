@@ -104,6 +104,10 @@ def _safe_binomial(n, k, **kwargs):
     return sp.binomial(n, k, **kwargs)
 
 
+def _log10(x, **kwargs):
+    return sp.log(x, 10, **kwargs)
+
+
 FUNCTIONS: dict[str, sp.Basic] = {
     "sin": sp.sin,
     "cos": sp.cos,
@@ -123,6 +127,7 @@ FUNCTIONS: dict[str, sp.Basic] = {
     "exp": sp.exp,
     "ln": sp.log,
     "log": sp.log,
+    "lg": _log10,  # base 10; a plain "log" read as base 10 (logs.py)
     "sqrt": sp.sqrt,
     "abs": sp.Abs,
     "factorial": _safe_factorial,

@@ -7,13 +7,14 @@ hard timeout, in the training pipeline, or in a notebook.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from backend.app.features.text_features import text_features
 from backend.app.symbolic.equivalence import pretty
 from backend.app.symbolic.extract import split_steps
+from backend.app.symbolic.logs import COMMON, NATURAL, has_plain_log, readings, shown
 from backend.app.symbolic.normalize import normalize_text
-from backend.app.symbolic.problem import Problem, parse_problem
+from backend.app.symbolic.problem import CALCULUS_KINDS, Problem, parse_problem
 from backend.app.symbolic.word import ProgramError, run_program
 from backend.app.verifiers.base import FAIL, INCONCLUSIVE, PASS, WARN, Check
 from backend.app.verifiers.final_answer import verify_final_answer
@@ -139,7 +140,55 @@ def _formal_problem(problem: Problem, question: str, formal: dict) -> tuple[Prob
     return word, check
 
 
+_SEVERITY = {"correct": 0, "unverified": 1, "flawed_reasoning": 2, "incorrect": 3}
+
+
 def analyze(question: str, answer: str, formal: dict | None = None) -> Analysis:
+    """Verdict on one answer. A plain "log" is read as base 10 and as base e (``symbolic/logs.py``)."""
+    texts = readings(question, answer)
+    if not texts:
+        return _analyze(question, answer, formal)
+    results = {r: _analyze(q, a, formal, written=(question, answer)) for r, (q, a) in texts.items()}
+    if COMMON in results:
+        results[COMMON] = _as_written(results[COMMON])
+    if len(results) == 1:
+        return next(iter(results.values()))
+    natural, common = results[NATURAL], results[COMMON]
+    calculus = natural.problem_kind in CALCULUS_KINDS
+    if natural.verdict == "correct" and common.verdict != "correct" and has_plain_log(question) and not calculus:
+        return _only_natural(natural, common)
+    first, second = (natural, common) if calculus else (common, natural)
+    return first if _SEVERITY[first.verdict] <= _SEVERITY[second.verdict] else second
+
+
+def _as_written(a: Analysis) -> Analysis:
+    """The base-10 reading writes "lg"; show the student's own "log"."""
+    return replace(
+        a,
+        problem_summary=shown(a.problem_summary),
+        checks=[replace(c, message=shown(c.message), expected=shown(c.expected), observed=shown(c.observed)) for c in a.checks],
+        steps=[replace(s, text=shown(s.text)) for s in a.steps],
+        correction=shown(a.correction),
+        claimed=shown(a.claimed),
+    )
+
+
+def _only_natural(natural: Analysis, common: Analysis) -> Analysis:
+    """"log(100) = 4.605": right only if log means ln, which outside calculus is not the usual reading."""
+    final = Check("final_answer", INCONCLUSIVE,
+                  "Right only if log means the natural logarithm (ln). If it means base 10, the usual reading in school, "
+                  f"the answer is {common.correction}." if common.correction else
+                  "Right only if log means the natural logarithm (ln), not base 10.",
+                  expected=common.correction, observed=natural.claimed)
+    return replace(
+        natural, verdict="unverified", correction=common.correction,
+        checks=[final if c.name == "final_answer" else c for c in natural.checks],
+        features={**natural.features, "final_pass": 0.0, "final_inconclusive": 1.0},
+    )
+
+
+def _analyze(question: str, answer: str, formal: dict | None = None, written: tuple[str, str] | None = None) -> Analysis:
+    """``written``: the question and answer before a reading of "log" was made explicit (for the text features)."""
     t0 = time.perf_counter()
     problem = parse_problem(question)
     formal_check = None
@@ -177,7 +226,7 @@ def analyze(question: str, answer: str, formal: dict | None = None) -> Analysis:
             problem_supported=problem.kind != "unknown",
             claimed=final.claimed is not None,
         ),
-        **text_features(question, answer),
+        **text_features(*(written or (question, answer))),
     }
     t4 = time.perf_counter()
     return Analysis(

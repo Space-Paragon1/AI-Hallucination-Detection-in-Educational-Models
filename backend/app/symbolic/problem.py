@@ -366,7 +366,7 @@ def _parse_evaluate(q: str) -> Problem | None:
             core = max(spans, key=len)
             prose = re.sub(r"\s+", " ", expr_text.replace(core, " ")).strip(" .?:")
             # "What is the area of a circle with radius 3?" is a word problem, not an expression.
-            if len(prose.split()) > 3 or not re.search(r"[-+*/^()]|sqrt|sin|cos|tan|ln|log|exp", core):
+            if len(prose.split()) > 3 or not re.search(r"[-+*/^()]|sqrt|sin|cos|tan|ln|log|lg|exp", core):
                 return None
             expr_text = core
     if "=" in expr_text:

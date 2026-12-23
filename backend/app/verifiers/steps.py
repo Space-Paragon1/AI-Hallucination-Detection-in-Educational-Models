@@ -175,8 +175,8 @@ _OPERATOR_WORDS = {
 }
 _HAS_OPERATION = re.compile(r"(?<=[\w).°])\s*[-+*/^]|[a-z]{2,}\s*\(")
 # What follows the relation continues it: "= 50%", "= 3!", "= 2 * 5 sin(t)", "= 1/2 + ... \\ + 1/42".
-_TRUNCATED_RIGHT = re.compile(r"^\s*(?:\\\\\s*)?(?:[%!^°'(\d+\-*/]|\.\d|[^\x00-\x7f]|(?:sin|cos|tan|log|ln|sqrt|exp|pi)\b|[A-Za-z]\b)")
-_NUMERIC_NAMES = re.compile(r"\b(?:sqrt|sin|cos|tan|log|ln|exp|pi|e|abs|factorial|binomial|gcd|lcm|floor|ceiling|ceil)\b")
+_TRUNCATED_RIGHT = re.compile(r"^\s*(?:\\\\\s*)?(?:[%!^°'(\d+\-*/]|\.\d|[^\x00-\x7f]|(?:sin|cos|tan|log|lg|ln|sqrt|exp|pi)\b|[A-Za-z]\b)")
+_NUMERIC_NAMES = re.compile(r"\b(?:sqrt|sin|cos|tan|log|lg|ln|exp|pi|e|abs|factorial|binomial|gcd|lcm|floor|ceiling|ceil)\b")
 # "4sqrt(3) / 6sqrt(3)": does the implicit product bind tighter than "/"? Ambiguous, so not checked.
 _AMBIGUOUS_DIVISION = re.compile(r"/\s*\d+(?:\.\d+)?\s*[A-Za-z(]")
 # Hypotheses and tests: "we get 0 + 14 * 71 = 999 ... Since 994 is less than 999".

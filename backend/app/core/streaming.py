@@ -20,10 +20,11 @@ Like ``analysis``, this module is pure, so it can run in a worker process with a
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from backend.app.core.analysis import Analysis, StepTrace, analyze
 from backend.app.symbolic.extract import _steps_with_paragraphs
+from backend.app.symbolic.logs import readings, shown
 from backend.app.symbolic.normalize import normalize_text
 from backend.app.symbolic.problem import parse_problem
 from backend.app.verifiers.base import FAIL
@@ -104,7 +105,26 @@ def _summary(problem) -> str:
 
 
 def analyze_partial(question: str, text: str, done: bool = False) -> PartialAnalysis:
-    """Step checks on the complete part of a partial answer; the full analysis once ``done``."""
+    """Step checks on the complete part of a partial answer; the full analysis once ``done``.
+
+    A plain "log" is read as base 10 and as base e: a step is an alert only if it fails in both."""
+    texts = {} if done else readings(question, text)
+    if not texts:
+        return _analyze_partial(question, text, done)
+    results = [_analyze_partial(q, t) for q, t in texts.values()]
+    bad = set.intersection(*({a.step for a in r.alerts} for r in results))
+    kept = results[0]
+    return replace(
+        kept,
+        complete_chars=len(complete_prefix(text)),
+        problem_summary=shown(kept.problem_summary),
+        alerts=[replace(a, text=shown(a.text), message=shown(a.message)) for a in kept.alerts if a.step in bad],
+        steps=[replace(s, text=shown(s.text), status="unchecked" if s.status == "fail" and s.index not in bad else s.status)
+               for s in kept.steps],
+    )
+
+
+def _analyze_partial(question: str, text: str, done: bool = False) -> PartialAnalysis:
     if done:
         full = analyze(question, text)
         alerts = [

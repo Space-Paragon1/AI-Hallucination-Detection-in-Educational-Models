@@ -93,7 +93,7 @@ def _math_prefix(chunk: str) -> str:
     while kept and kept[-1] in ("I", "A", "or", "and"):
         kept.pop()
     return " ".join(kept)
-_FUNCTION_BEFORE = re.compile(r"(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|ln|log|sqrt|exp|abs)\s*\(?\s*$|[\w)^*/+\-=]\s*$")
+_FUNCTION_BEFORE = re.compile(r"(?:sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|ln|log|lg|sqrt|exp|abs)\s*\(?\s*$|[\w)^*/+\-=]\s*$")
 
 
 def _param(p: str) -> re.Pattern:
