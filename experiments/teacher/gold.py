@@ -9,6 +9,10 @@ adjudication queue; a label file in ``data/teacher/adjudicated/`` settles it.
 Gold answers are split by problem, 30% dev and 70% test, by a hash, so an answer never changes split as
 more labels arrive and two answers to the same problem never straddle the split. The rows have the
 ProcessBench format, so ``eval_processbench`` and ``streaming_eval`` run on them unchanged.
+
+Labels given by AI models are a separate set (``build(ai=True)``): they live in ``data/teacher/ai/``, carry
+annotator codes starting with ``ai-`` and give the splits ``ai_dev`` and ``ai_test``. Each build ignores the
+other kind of label, so a model's label can never count as a teacher's.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ LABELS = ("correct", "wrong_answer", "flawed_reasoning", "unsure")
 ERROR_LABELS = ("wrong_answer", "flawed_reasoning")
 DEV_SHARE = 30  # percent
 SPLIT_SALT = "hg-teacher-split-v1"
+AI_PREFIX = "ai-"  # annotator codes of AI labellers
 
 
 def split_of(problem_id: str) -> str:
@@ -78,11 +83,12 @@ def resolve(labels: dict[str, dict], min_annotators: int = 2) -> tuple[str, tupl
     return "queue", None, "step" if same_label else "label"
 
 
-def gold_row(item: dict, key: tuple[str, int | None], n_annotators: int, how: str) -> dict:
+def gold_row(item: dict, key: tuple[str, int | None], n_annotators: int, how: str, ai: bool = False) -> dict:
     label, step = key
-    split = split_of(item["problem_id"])
+    kind = "ai" if ai else "teacher"
+    split = split_of(item["problem_id"]).replace("teacher", kind)
     return {
-        "id": f"teacher-{item['id']}",
+        "id": f"{kind}-{item['id']}",
         "split": split,
         "problem_id": item["problem_id"],
         "family": item.get("source") or "unknown",
@@ -139,19 +145,35 @@ def _pairs(items: list) -> list[tuple]:
     return [(items[i], items[j]) for i in range(len(items)) for j in range(i + 1, len(items))]
 
 
-def build(teacher_dir: Path | None = None, min_annotators: int = 2) -> dict:
+def _of_kind(labels: dict[str, dict[str, dict]], ai: bool) -> tuple[dict[str, dict[str, dict]], int]:
+    """Only the labels given by AI models (``ai``) or only those given by people; and how many were left out."""
+    kept: dict[str, dict[str, dict]] = {}
+    dropped = 0
+    for item_id, item in labels.items():
+        same = {a: r for a, r in item.items() if a.lower().startswith(AI_PREFIX) == ai}
+        dropped += len(item) - len(same)
+        if same:
+            kept[item_id] = same
+    return kept, dropped
+
+
+def build(teacher_dir: Path | None = None, min_annotators: int = 2, ai: bool = False) -> dict:
     teacher_dir = teacher_dir or _pool.TEACHER_DIR
     pool = {r["id"]: r for r in load_pool(teacher_dir / "pool.jsonl")}
-    labels, invalid = load_labels(teacher_dir / "labels")
-    adjudicated, invalid_adj = load_labels(teacher_dir / "adjudicated")
+    out_dir = teacher_dir / "ai" if ai else teacher_dir
+    labels, invalid = load_labels(out_dir / "labels")
+    adjudicated, invalid_adj = load_labels(out_dir / "adjudicated")
+    labels, other = _of_kind(labels, ai)
+    adjudicated, other_adj = _of_kind(adjudicated, ai)
     unknown = sorted(i for i in set(labels) | set(adjudicated) if i not in pool)
-    rows: dict[str, list[dict]] = {"teacher_dev": [], "teacher_test": []}
+    kind = "ai" if ai else "teacher"
+    rows: dict[str, list[dict]] = {f"{kind}_dev": [], f"{kind}_test": []}
     queue, waiting, how_counts = [], 0, Counter()
     for item_id, item in pool.items():
         if item_id in adjudicated:
             latest = max(adjudicated[item_id].values(), key=lambda r: str(r.get("ts", "")))
             if latest["label"] != "unsure":
-                row = gold_row(item, _key(latest), len(labels.get(item_id, {})), "adjudicated")
+                row = gold_row(item, _key(latest), len(labels.get(item_id, {})), "adjudicated", ai)
                 rows[row["split"]].append(row)
                 how_counts["adjudicated"] += 1
                 continue
@@ -160,7 +182,7 @@ def build(teacher_dir: Path | None = None, min_annotators: int = 2) -> dict:
             continue
         status, key, how = resolve(labels[item_id], min_annotators)
         if status == "gold":
-            row = gold_row(item, key, len(labels[item_id]), how)
+            row = gold_row(item, key, len(labels[item_id]), how, ai)
             rows[row["split"]].append(row)
             how_counts[how] += 1
         elif status == "queue":
@@ -171,14 +193,16 @@ def build(teacher_dir: Path | None = None, min_annotators: int = 2) -> dict:
             waiting += 1
     for split, items in rows.items():
         items.sort(key=lambda r: r["id"])
-        _write_jsonl(teacher_dir / f"{split}.jsonl", items)
-    _write_jsonl(teacher_dir / "adjudication_queue.jsonl", queue)
+        _write_jsonl(out_dir / f"{split}.jsonl", items)
+    _write_jsonl(out_dir / "adjudication_queue.jsonl", queue)
     gold = [r for items in rows.values() for r in items]
     return {
+        "labelled_by": "AI models" if ai else "people",
         "pool": len(pool),
         "labelled_items": sum(1 for i in labels if i in pool),
         "invalid_label_lines": invalid + invalid_adj,
         "labels_for_unknown_items": len(unknown),
+        "labels_of_the_other_kind_ignored": other + other_adj,
         "gold": {split: len(items) for split, items in rows.items()},
         "gold_resolved_by": dict(how_counts),
         "gold_wrong_share": (sum(r["label_hallucinated"] for r in gold) / len(gold)) if gold else None,

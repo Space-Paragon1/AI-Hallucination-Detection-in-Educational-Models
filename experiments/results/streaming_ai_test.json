@@ -1,0 +1,51 @@
+{
+ "split": "ai_test",
+ "seconds": 2.2,
+ "overall": {
+  "n": 74,
+  "n_hallucinated": 18,
+  "n_correct": 56,
+  "final_catch": 0.3333333333333333,
+  "timeouts": 0,
+  "early_catch": 0.05555555555555555,
+  "seen_at_alert": 0.921875,
+  "false_alert": 0.0,
+  "alert_agrees": 1.0,
+  "early_catch_any": 0.16666666666666666,
+  "seen_at_alert_any": 0.7975206611570248,
+  "false_alert_any": 0.0,
+  "alert_agrees_any": 1.0
+ },
+ "subsets": {
+  "claude-haiku-5-5/brief": {
+   "n": 36,
+   "n_hallucinated": 12,
+   "n_correct": 24,
+   "final_catch": 0.3333333333333333,
+   "timeouts": 0,
+   "early_catch": 0.0,
+   "seen_at_alert": null,
+   "false_alert": 0.0,
+   "alert_agrees": null,
+   "early_catch_any": 0.16666666666666666,
+   "seen_at_alert_any": 0.8252309188138065,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  },
+  "claude-haiku-5-5/quick": {
+   "n": 38,
+   "n_hallucinated": 6,
+   "n_correct": 32,
+   "final_catch": 0.3333333333333333,
+   "timeouts": 0,
+   "early_catch": 0.16666666666666666,
+   "seen_at_alert": 0.921875,
+   "false_alert": 0.0,
+   "alert_agrees": 1.0,
+   "early_catch_any": 0.16666666666666666,
+   "seen_at_alert_any": 0.6475694444444444,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": 1.0
+  }
+ }
+}

@@ -705,6 +705,47 @@ def teacher_section(runs: list[tuple[str, dict]]) -> list[str]:
     return [*lines, ""]
 
 
+def ai_labels_section(runs: list[tuple[str, dict]]) -> list[str]:
+    """Tutor answers labelled by two AI models, a stand-in until teachers label them; frozen test runs."""
+    if not runs:
+        return []
+    lines = [
+        "## Tutor answers labelled by AI models (not by teachers)",
+        "",
+        "**No person has checked these labels.** Two Claude models (Opus 5.6 and Sonnet 5.6) each labelled the same",
+        "answers without seeing the other's labels, the answer key or this system's verdict. The answers were",
+        "written by Claude Haiku 5.5 told to reply in a hurry, to questions written by AI models",
+        "([teacher_study.md](teacher_study.md)). The share of wrong answers comes from that prompt and says",
+        "nothing about real tutors.",
+        "",
+        "| Release | Split version | n | Wrong | Wrong blocked | Correct blocked | Approved answers that are right | Decided | AUROC |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for version, res in runs:
+        o = res["overall"]
+        v = o["verdicts"]
+        wrong = sum(c["error"] for c in v.values())
+        ok = o["n"] - wrong
+        ci = o["ci95"]["blocked_error"]
+        approved = v["correct"]["error"] + v["correct"]["correct"]
+        lines.append(
+            f"| v{version} | `{res['data_sha256']}` | {o['n']} | {wrong} | {_pct(o['blocked_error'])} of {wrong} "
+            f"[{100 * ci[0]:.1f}, {100 * ci[1]:.1f}] | {_pct(o['blocked_correct'])} of {ok} | "
+            f"{v['correct']['correct']} of {approved} | {_pct(o['coverage'])} | {o['auroc']:.3f} |"
+        )
+    agreement = RESULTS / "ai_labels_agreement.json"
+    if agreement.exists():
+        ag = json.loads(agreement.read_text())["agreement"]
+        lines += [
+            "",
+            f"The two models gave the same wrong-or-right label to {_pct(ag['wrong_vs_right']['agreement'])} of "
+            f"{ag['items_with_2plus_labels']} answers and the same first wrong step in {_pct(ag['first_wrong_step']['exact'])} of "
+            f"{ag['first_wrong_step']['pairs']} wrong ones. That is not evidence that the labels are right: models from one",
+            "family can share a blind spot, and the agreement of people is still unmeasured.",
+        ]
+    return [*lines, ""]
+
+
 def _judge_ci(res: dict, system: str, key: str) -> str:
     ci = ((res.get("ci95") or {}).get(system) or {}).get(key)
     return f" [{100 * ci[0]:.1f}, {100 * ci[1]:.1f}]" if ci else ""
@@ -872,6 +913,7 @@ def render(
     word: list[tuple[str, dict]] | None = None,
     judge: list[tuple[str, dict]] | None = None,
     judge_unseen: list[tuple[str, dict]] | None = None,
+    ai_labels: list[tuple[str, dict]] | None = None,
 ) -> str:
     fz, cur = frozen["splits"], current["splits"]
     cov = {s: fz[s]["verifier"] for s in fz}
@@ -1014,6 +1056,7 @@ def render(
     lines += judge_unseen_section(judge_unseen or [])
     lines += streaming_section(streaming or [])
     lines += teacher_section(teacher or [])
+    lines += ai_labels_section(ai_labels or [])
     lines += [
         "",
         "## Threats to validity",
@@ -1052,7 +1095,7 @@ def main() -> None:
             load_frozen("trig", "trig_test"), load_frozen("conditions", "cond_test"),
             load_frozen("matrix", "matrix_test"), load_frozen("identity", "identity_test"), load_streaming(),
             load_frozen("teacher", "teacher_test"), load_frozen("formalize", "pb_test"), load_frozen("judge", "pb_test"),
-            load_frozen("judge", "gen_test"),
+            load_frozen("judge", "gen_test"), ai_labels=load_frozen("ai_labels", "ai_test"),
         ),
         encoding="utf-8",
     )

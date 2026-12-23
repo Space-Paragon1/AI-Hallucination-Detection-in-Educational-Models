@@ -96,4 +96,5 @@ The benchmark's error types were designed by the same developers who wrote the v
 set is small and was also written by the developers. ProcessBench is real model output but competition
 math rather than tutoring, and the model was not trained on it. Before relying on these numbers in a deployment,
 collect teacher-labelled answers from the tutor model actually in use: `python -m experiments.teacher` and the
-UI's Label tab implement the protocol in [teacher_study.md](teacher_study.md); no such labels exist yet.
+UI's Label tab implement the protocol in [teacher_study.md](teacher_study.md); no such labels exist yet. A small stand-in labelled by two AI models, not by
+people, is described there (74 held-out answers: 6 of 18 wrong blocked, 0 of 56 correct blocked).

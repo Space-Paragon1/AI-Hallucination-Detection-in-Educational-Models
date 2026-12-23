@@ -207,6 +207,35 @@ def test_build_gold_queue_and_agreement(labelled):
     assert {q["why"] for q in queue} == {"step", "unsure"} and all(len(q["labels"]) == 2 for q in queue)
 
 
+def test_featurize_accepts_gold_rows_without_a_severity(labelled, tmp_path, monkeypatch):
+    gold.build(tmp_path)
+    monkeypatch.setattr(featurize, "CACHE_DIR", tmp_path / "cache")
+    for split in ("teacher_dev", "teacher_test"):
+        monkeypatch.setitem(featurize.DATA_DIRS, split, tmp_path)
+        assert all(r["severity"] == 0 for r in featurize.featurize(split, workers=1))
+
+
+def test_ai_labels_never_count_as_teachers_labels(tmp_path):
+    items = [pool.make_record(f"Solve x + {i} = 2", "x = 1", source="s") for i in range(4)]
+    pool.add_to_pool(items, tmp_path / "pool.jsonl")
+    rows = [_label(r["id"], a, "correct") for r in items for a in ("ai-one", "ai-two", "t1")]
+    text = "\n".join(json.dumps(r) for r in rows)
+    for d in (tmp_path / "labels", tmp_path / "ai" / "labels"):
+        d.mkdir(parents=True)
+        (d / "all.jsonl").write_text(text)
+
+    people = gold.build(tmp_path)
+    assert people["labels_of_the_other_kind_ignored"] == 8
+    assert set(people["gold"].items()) == {("teacher_dev", 0), ("teacher_test", 0)}  # one person is not enough
+
+    ai = gold.build(tmp_path, ai=True)
+    assert ai["labelled_by"] == "AI models" and ai["labels_of_the_other_kind_ignored"] == 4
+    assert set(ai["gold"]) == {"ai_dev", "ai_test"} and sum(ai["gold"].values()) == 4
+    out = [json.loads(line) for split in ai["gold"] for line in (tmp_path / "ai" / f"{split}.jsonl").read_text().splitlines()]
+    assert all(r["id"].startswith("ai-") and r["split"].startswith("ai_") for r in out)
+    assert (tmp_path / "teacher_test.jsonl").read_text() == ""
+
+
 def test_single_teacher_pilot(labelled):
     tmp_path, _ = labelled
     s = gold.build(tmp_path, min_annotators=1)

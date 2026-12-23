@@ -5,6 +5,7 @@ family sets) or written by LLMs for competition problems and labelled by researc
 is what the system will face in a school: answers from the tutor model actually deployed, to the problems
 students actually ask, judged by teachers. This study builds that test set. The tooling is complete (v1.9.0);
 the labels need teachers, and none have been collected yet, so no result from this set is reported.
+A stand-in labelled by two AI models is reported separately ([below](#ai-labelled-round-december-2026)).
 
 ## What it measures
 
@@ -57,13 +58,38 @@ No deployed tutor's logs are available, so round 1 is a stand-in, and results fr
   a trial on 50 of the questions, quick answers had 7 wrong final answers in 50 and brief ones 12 in 50.
 - **So the error rate is a product of the prompt**, not an estimate of how often tutors are wrong. Catch and false-block
   rates can be measured; how often a real tutor errs cannot.
-- **Labels:** by people only. No model labels an answer. The batches do not contain the correct answers; labellers get
+- **Labels:** the teacher set takes labels from people only; the build ignores any label with an `ai-` code. The batches do not contain the correct answers; labellers get
   them on a separate sheet, worked out by code and independent of the system being tested, to save solving every
   question. They still judge every step themselves, and are told to trust their own working over the sheet.
 - **First stage: 100 of the 300 answers** (files 01 and 02, a random part because the pool is shuffled before it is
   batched), each labelled by two people. At an estimated 13% wrong that is about 13 wrong answers: enough to measure
   agreement and find problems with the protocol, not enough for a precise catch rate. Files 03 to 06 are the next
   stages. The number of answers to label is decided before any result is seen, not after.
+
+## AI-labelled round (December 2026)
+
+Nobody had time to label the first stage, so two AI models did. This is a different measurement from the teacher
+study, kept apart in `data/teacher/ai/`, in the splits `ai_dev` and `ai_test`, and in every report.
+
+- **Who:** Claude Opus 5.6 and Claude Sonnet 5.6, each on all 100 answers of files 01 and 02. Not Haiku, which wrote
+  the answers.
+- **How:** each got the questions, the answers and the guide below, and worked in its own folder. They were told not to
+  open the answer key, this system's verdicts or each other's labels, and their logs show they did not. They could
+  calculate with Python and SymPy, which this system also uses.
+- **Agreement:** the same label on 100 of 100 answers (78 correct, 20 wrong answer, 2 right answer with a wrong step) and
+  the same first wrong step on all 22 errors, so nothing needed settling.
+- **Check:** where code could compare the tutor's final answer with the answer key (65 of 100), every label fits it. The
+  other 35, and every judgement about a step, rest on the two models alone.
+- **Result, held out, scored once with v1.10.0:** of 74 answers, 6 of 18 wrong ones blocked (33%, 95% interval 13 to 58%),
+  0 of 56 correct ones blocked (a true rate up to about 6% is still possible), and all 17 approved answers right. 51 of 74
+  were not decided and would go to a person. The 26 dev answers led to no change in the verifiers.
+- **What it does not show:** that teachers would agree. Both labellers come from the same family as the tutor and may
+  share its blind spots; agreement between them is not agreement between people. Phase 12 still needs teachers.
+
+```bash
+python -m experiments.teacher build --ai                          # labels in data/teacher/ai/labels, codes ai-*
+python -m experiments.external.eval_processbench --split ai_dev
+```
 
 ## Design decisions
 

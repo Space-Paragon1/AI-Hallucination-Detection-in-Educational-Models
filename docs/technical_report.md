@@ -454,7 +454,9 @@ completes a step. Each check runs in the same time-boxed worker pool as a full a
   tutor outputs. v1.9.0 provides the whole pipeline for it ([teacher_study.md](teacher_study.md)): import
   or generation of answers, blind batches with two teachers per answer, a labelling tab, agreement
   (Krippendorff's alpha, Cohen's kappa), adjudication, and a held-out split the existing evaluators score.
-  What it cannot provide is the teachers: no labels have been collected, so this limitation stands.
+  What it cannot provide is the teachers: no labels have been collected, so this limitation stands. Two AI models
+  labelled 100 generated tutor answers as a stand-in; on the 74 held out, 6 of 18 wrong answers are blocked and 0 of 56
+  correct ones. Labels from models of the same family as the tutor do not remove the limitation.
 - **Scope.** Word problems need semantic parsing of the question. Since v1.10.0 an LLM can translate the question into
   a program that the system runs, so the LLM is never trusted to *judge* correctness itself (optional, off by default).
   On 278 held-out GSM8K answers it raises wrong answers blocked from 2.7% to 78.2%, but 5 of 131 correct

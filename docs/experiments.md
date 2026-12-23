@@ -132,7 +132,8 @@ Same script and metrics, not used for training.
 
 ## Teacher-labelled real tutor answers
 
-See [teacher_study.md](teacher_study.md) for the protocol. No labels have been collected yet.
+See [teacher_study.md](teacher_study.md) for the protocol. No teacher labels have been collected yet; labels given by AI models are a separate set (`build --ai`,
+splits `ai_dev` and `ai_test`, results `ai_labels_*.json`).
 
 | Step | Command | Output |
 |---|---|---|

@@ -40,13 +40,17 @@ DATA_DIRS = {
     # Real tutor answers labelled by teachers (roadmap phase 12; `python -m experiments.teacher build`, not versioned)
     "teacher_dev": REPO / "data" / "teacher",
     "teacher_test": REPO / "data" / "teacher",
+    # The same answers labelled by AI models, kept apart (`python -m experiments.teacher build --ai`, not versioned)
+    "ai_dev": REPO / "data" / "teacher" / "ai",
+    "ai_test": REPO / "data" / "teacher" / "ai",
 }
 BENCH_DIR = REPO / "data" / "benchmark"
 CACHE_DIR = REPO / "experiments" / "cache"
 HG_SPLITS = ["train", "dev", "dev_ood", "test", "test_ood", "challenge"]
 # ProcessBench (downloaded by `make processbench`, not committed) is featurized by eval_processbench.
 SPLITS = [*HG_SPLITS, "pb_dev", "pb_test", "ineq_dev", "ineq_test", "value_dev", "value_test", "trig_dev", "trig_test", "cond_dev",
-          "cond_test", "matrix_dev", "matrix_test", "identity_dev", "identity_test", "teacher_dev", "teacher_test"]
+          "cond_test", "matrix_dev", "matrix_test", "identity_dev", "identity_test", "teacher_dev", "teacher_test",
+          "ai_dev", "ai_test"]
 _SOURCE_GLOBS = ["backend/app/symbolic/*.py", "backend/app/verifiers/*.py", "backend/app/features/*.py", "backend/app/core/analysis.py"]
 
 
@@ -100,7 +104,7 @@ def featurize(split: str, workers: int = 7, timeout_s: float = 10.0, force: bool
                         "family": row.get("family", "unknown"),
                         "style": row.get("style", "unknown"),
                         "error_type": row.get("error_type", "unknown"),
-                        "severity": int(row.get("severity", 0)),
+                        "severity": int(row.get("severity") or 0),  # labelled tutor answers have none
                         "problem_kind": analysis.problem_kind,
                         "verdict": analysis.verdict,
                         "final_status": analysis.final_status,

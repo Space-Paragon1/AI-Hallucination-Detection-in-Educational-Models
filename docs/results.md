@@ -553,6 +553,21 @@ finished verdict blocks 3.0% of correct solutions), so streaming adds no false a
 raises the existing ones earlier. Three ProcessBench test answers timed out in the replay (60 s each) and
 count as not caught, which is why its *caught at the end* is 167 of 1,598 here and 168 in the table above.
 
+## Tutor answers labelled by AI models (not by teachers)
+
+**No person has checked these labels.** Two Claude models (Opus 5.6 and Sonnet 5.6) each labelled the same
+answers without seeing the other's labels, the answer key or this system's verdict. The answers were
+written by Claude Haiku 5.5 told to reply in a hurry, to questions written by AI models
+([teacher_study.md](teacher_study.md)). The share of wrong answers comes from that prompt and says
+nothing about real tutors.
+
+| Release | Split version | n | Wrong | Wrong blocked | Correct blocked | Approved answers that are right | Decided | AUROC |
+|---|---|---|---|---|---|---|---|---|
+| v1.10.0 | `6796fe47bf52` | 74 | 18 | 33.3% of 18 [13.0, 57.9] | 0.0% of 56 | 17 of 17 | 31.1% | 0.830 |
+
+The two models gave the same wrong-or-right label to 100.0% of 100 answers and the same first wrong step in 100.0% of 22 wrong ones. That is not evidence that the labels are right: models from one
+family can share a blind spot, and the agreement of people is still unmeasured.
+
 
 ## Threats to validity
 

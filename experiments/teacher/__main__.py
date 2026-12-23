@@ -3,7 +3,7 @@
   python -m experiments.teacher import LOGS.csv [--source NAME] [--redact names.txt]
   python -m experiments.teacher generate QUESTIONS.txt --model qwen2.5-math:7b [--base-url URL] [--samples N]
   python -m experiments.teacher batch --annotators t1,t2,t3 [--overlap 2] [--size 50]
-  python -m experiments.teacher build [--min-annotators 2]
+  python -m experiments.teacher build [--min-annotators 2] [--ai]
   python -m experiments.teacher status
 
 Labels come back from the UI's "Label" tab as JSONL files; put them in data/teacher/labels/.
@@ -21,6 +21,7 @@ from experiments.evaluate import RESULTS_DIR
 from experiments.teacher import gold, pool
 
 AGREEMENT_PATH = RESULTS_DIR / "teacher_agreement.json"
+AI_AGREEMENT_PATH = RESULTS_DIR / "ai_labels_agreement.json"
 
 
 def _rel(path: Path) -> str:
@@ -74,11 +75,12 @@ def cmd_batch(args: argparse.Namespace) -> None:
 
 
 def cmd_build(args: argparse.Namespace) -> None:
-    summary = gold.build(min_annotators=args.min_annotators)
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    AGREEMENT_PATH.write_text(json.dumps(summary, indent=1) + "\n")
+    summary = gold.build(min_annotators=args.min_annotators, ai=args.ai)
+    path = AI_AGREEMENT_PATH if args.ai else AGREEMENT_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summary, indent=1) + "\n")
     _print_summary(summary)
-    print(f"agreement -> {_rel(AGREEMENT_PATH)}")
+    print(f"agreement -> {_rel(path)}")
 
 
 def _f(v: float | None) -> str:
@@ -87,7 +89,8 @@ def _f(v: float | None) -> str:
 
 def _print_summary(s: dict) -> None:
     ag = s["agreement"]
-    print(f"pool {s['pool']}  labelled {s['labelled_items']}  gold dev {s['gold']['teacher_dev']}  test {s['gold']['teacher_test']}  "
+    dev, test = s["gold"].values()
+    print(f"labelled by {s.get('labelled_by', 'people')}: pool {s['pool']}  labelled {s['labelled_items']}  gold dev {dev}  test {test}  "
           f"adjudication queue {s['adjudication_queue']}  waiting {s['waiting_for_labels']}")
     if s["invalid_label_lines"] or s["labels_for_unknown_items"]:
         print(f"  ignored: {s['invalid_label_lines']} invalid label lines, {s['labels_for_unknown_items']} labels for answers not in the pool")
@@ -137,6 +140,8 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(fn=cmd_batch)
     p = sub.add_parser("build", help="agreement figures, adjudication queue and the teacher_dev/teacher_test splits")
     p.add_argument("--min-annotators", type=int, default=2, help="1 only for a single-teacher pilot (no agreement)")
+    p.add_argument("--ai", action="store_true", help="labels given by AI models (data/teacher/ai/labels, codes ai-*): "
+                   "separate ai_dev/ai_test splits, never mixed with teachers' labels")
     p.set_defaults(fn=cmd_build)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     args = parser.parse_args(argv)

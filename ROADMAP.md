@@ -4,7 +4,7 @@ This roadmap starts from an audit of v0.2 (commit `7bc0add`). Every phase fixes 
 the audit found. Phases are ordered so that each one gives the next a trustworthy base.
 
 **Status:** ✅ = built and released, 🟡 = partly built, ⬜ = not started. Phases 0–11 and 13–17 are done
-(latest release v1.10.0). Phase 12's tooling is done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
+(latest release v1.10.0). Phase 12's tooling and an AI-labelled stand-in are done; its labels need teachers. Results are in [docs/results.md](docs/results.md).
 
 | | Phase | Name | Status |
 |---|---|---|---|
@@ -20,7 +20,7 @@ the audit found. Phases are ordered so that each one gives the next a trustworth
 | ✅ | 9 | Coverage of real problems: counting, number theory, solution goals | done (release v1.3.0) |
 | ✅ | 10 | Risk score recalibrated on real solutions | done (release v1.4.0) |
 | ✅ | 11 | More problem types: trig equations, systems of inequalities, integer conditions | done (release v1.5.0) |
-| 🟡 | 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); **left:** labels need teachers |
+| 🟡 | 12 | Teacher-labelled real tutor answers | tooling done (release v1.9.0); 100 answers labelled by two AI models as a stand-in; **left:** labels need teachers |
 | ✅ | 13 | Word problems via LLM formalization | done (release v1.10.0) |
 | ✅ | 14 | LLM-as-judge baseline and hybrid | done (experiment; the app is unchanged) |
 | ✅ | 15 | Matrices and proofs | done (release v1.7.0) |
@@ -246,6 +246,8 @@ Protocol and guide for teachers: [docs/teacher_study.md](docs/teacher_study.md).
 - [x] Gold labels by agreement or majority, an adjudication queue for the rest, a 30/70 dev/test split by
       problem; the splits use the ProcessBench format, so `eval_processbench` and `streaming_eval` run on
       them, and `retrain_from_feedback --teacher-dev` trains on dev only
+- [x] Stand-in: 100 generated tutor answers labelled by two AI models, kept apart from teachers' labels. Held out (74):
+      6 of 18 wrong answers blocked, 0 of 56 correct ones ([details](docs/teacher_study.md#ai-labelled-round-december-2026))
 - [ ] A few hundred answers from the tutor model actually deployed, labelled by teachers, as the first
       non-synthetic test set (needs teachers)
 - [ ] Later at scale (GSM8K / MATH subsets), with inter-annotator agreement

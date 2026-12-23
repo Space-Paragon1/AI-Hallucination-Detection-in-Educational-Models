@@ -1,0 +1,59 @@
+{
+ "labelled_by": "AI models",
+ "pool": 300,
+ "labelled_items": 100,
+ "invalid_label_lines": 0,
+ "labels_for_unknown_items": 0,
+ "labels_of_the_other_kind_ignored": 0,
+ "gold": {
+  "ai_dev": 26,
+  "ai_test": 74
+ },
+ "gold_resolved_by": {
+  "unanimous": 100
+ },
+ "gold_wrong_share": 0.22,
+ "gold_by_label": {
+  "correct": 78,
+  "wrong_answer": 20,
+  "flawed_reasoning": 2
+ },
+ "adjudication_queue": 0,
+ "adjudication_reasons": {},
+ "waiting_for_labels": 200,
+ "agreement": {
+  "annotators": 2,
+  "labels": 200,
+  "labels_per_annotator": {
+   "A1": 100,
+   "A2": 100
+  },
+  "unsure": 0,
+  "items_with_2plus_labels": 100,
+  "wrong_vs_right": {
+   "alpha": 1.0,
+   "agreement": 1.0,
+   "pairs": [
+    {
+     "pair": [
+      "A1",
+      "A2"
+     ],
+     "n": 100,
+     "agreement": 1.0,
+     "kappa": 1.0
+    }
+   ]
+  },
+  "three_way": {
+   "alpha": 1.0,
+   "agreement": 1.0
+  },
+  "first_wrong_step": {
+   "pairs": 22,
+   "exact": 1.0,
+   "within_one": 1.0
+  }
+ },
+ "min_annotators": 2
+}

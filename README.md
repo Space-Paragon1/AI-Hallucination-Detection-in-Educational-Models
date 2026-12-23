@@ -175,7 +175,7 @@ answers from this project's generated sets, written after the model was trained,
 injected by a generator, though, not made by a real tutor. The judge also needs a paid request per answer (about $0.0002 at batch prices) and explains
 nothing by calculation. [All variants and intervals](docs/results.md#a-language-model-as-the-judge-and-a-hybrid).
 
-### Teacher-labelled real answers: ready for labels, none collected yet
+### Teacher-labelled real answers: ready for labels, none collected yet; an AI-labelled stand-in
 
 Every figure above comes from generated answers or from competition solutions labelled by researchers.
 v1.9.0 adds what is needed to measure the system on the answers that matter, those of the tutor model
@@ -184,6 +184,11 @@ blind per-teacher batches, a **Label** tab, inter-annotator agreement (Krippendo
 kappa), adjudication, and a held-out split that the existing evaluators score. No teacher labels exist
 yet, so no result from this set is reported. Protocol and guide for teachers:
 [docs/teacher_study.md](docs/teacher_study.md).
+
+As a stand-in, two AI models (Claude Opus 5.6 and Sonnet 5.6) labelled 100 tutor answers written by Claude Haiku 5.5. **No
+person has checked these labels.** On the 74 held-out answers v1.10.0 blocks 6 of 18 wrong ones (33%, 95% interval 13 to
+58%) and none of 56 correct ones; all 17 answers it approves are right, and 51 are left for a person.
+[Method and limits](docs/teacher_study.md#ai-labelled-round-december-2026).
 
 ![Label tab: a teacher marks an answer wrong and clicks its first wrong step; the system's verdict is never shown](docs/assets/ui-label.png)
 

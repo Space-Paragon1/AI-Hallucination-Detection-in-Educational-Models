@@ -1,0 +1,51 @@
+{
+ "split": "ai_dev",
+ "seconds": 0.8,
+ "overall": {
+  "n": 26,
+  "n_hallucinated": 4,
+  "n_correct": 22,
+  "final_catch": 0.25,
+  "timeouts": 0,
+  "early_catch": 0.0,
+  "seen_at_alert": null,
+  "false_alert": 0.0,
+  "alert_agrees": null,
+  "early_catch_any": 0.0,
+  "seen_at_alert_any": null,
+  "false_alert_any": 0.0,
+  "alert_agrees_any": null
+ },
+ "subsets": {
+  "claude-haiku-5-5/brief": {
+   "n": 16,
+   "n_hallucinated": 3,
+   "n_correct": 13,
+   "final_catch": 0.0,
+   "timeouts": 0,
+   "early_catch": 0.0,
+   "seen_at_alert": null,
+   "false_alert": 0.0,
+   "alert_agrees": null,
+   "early_catch_any": 0.0,
+   "seen_at_alert_any": null,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": null
+  },
+  "claude-haiku-5-5/quick": {
+   "n": 10,
+   "n_hallucinated": 1,
+   "n_correct": 9,
+   "final_catch": 1.0,
+   "timeouts": 0,
+   "early_catch": 0.0,
+   "seen_at_alert": null,
+   "false_alert": 0.0,
+   "alert_agrees": null,
+   "early_catch_any": 0.0,
+   "seen_at_alert_any": null,
+   "false_alert_any": 0.0,
+   "alert_agrees_any": null
+  }
+ }
+}
