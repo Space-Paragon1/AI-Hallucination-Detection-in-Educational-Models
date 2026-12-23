@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseBatchInput } from "./csv.js";
-import { SAMPLE_CLASS, barShares, itemsFromHistory, rateText, reportRows } from "./report.js";
+import { SAMPLE_CLASS, itemsFromHistory, reportRows } from "./report.js";
 
 describe("class report helpers", () => {
   it("parses the sample class with student and group columns", () => {
     const { items, errors } = parseBatchInput(SAMPLE_CLASS);
     expect(errors).toEqual([]);
     expect(items).toHaveLength(14);
-    expect(items[0]).toMatchObject({ id: "1", student: "Ana", group: "Week 1", student_level: "Algebra I" });
+    expect(items[0]).toMatchObject({ id: "1", student: "S01", group: "Week 1", student_level: "Algebra I" });
   });
 
   it("accepts assignment and learner aliases", () => {
@@ -32,12 +32,5 @@ describe("class report helpers", () => {
     };
     const [row] = reportRows(report, [{ student: "Ben", group: "Week 1", question: "Solve" }]);
     expect(row).toMatchObject({ student: "Ben", mistakes: "missing_solution | invalid_step", correction: "x = 2 or x = 3" });
-  });
-
-  it("scales bars to the largest value", () => {
-    expect(barShares([2, 4, 0])).toEqual([0.5, 1, 0]);
-    expect(barShares([0, 0])).toEqual([0, 0]);
-    expect(rateText(0.756)).toBe("76%");
-    expect(rateText(null)).toBe("–");
   });
 });

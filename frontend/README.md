@@ -1,16 +1,22 @@
-# React + Vite
+# Hallucination Guard frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React and Vite, plain CSS. Five screens, each with its own address: `#check`, `#live`, `#batch`, `#report`, `#label`.
 
-Currently, two official plugins are available:
+```bash
+npm install
+npm run dev      # http://localhost:5173, needs the API on port 8000
+npm run lint
+npm test
+npm run build
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Where | What |
+|---|---|
+| `src/hg.css` | The design system as delivered: colours (light and dark), type, the page with its ruled margin |
+| `src/app.css` | What the app needed on top of it |
+| `src/components/ui.jsx` | Shared parts: typeset maths, icons, rows, steps, buttons, fields, bars |
+| `src/lib/` | Logic without React, with tests: `maths.js` (find and typeset maths), `check.js` (what a result page says), `stream.js`, `report.js`, `labels.js`, `csv.js` |
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Rules worth keeping: green, amber and red only ever mean allow, review and block. A step after a wrong one is
+"No new error", never "Verified". Fonts are served from this site, because the production security policy allows no
+other source. Label shows no verdict and never sends an answer or a label to the API.

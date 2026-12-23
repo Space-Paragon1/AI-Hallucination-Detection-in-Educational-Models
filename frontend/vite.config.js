@@ -15,6 +15,8 @@ export default defineConfig({
       "/openapi.json": target,
     },
   },
+  // Fonts stay files: the production CSP allows them from this site only, not as data: URLs.
+  build: { assetsInlineLimit: 0 },
   test: {
     environment: "node",
     include: ["src/**/*.test.js"],

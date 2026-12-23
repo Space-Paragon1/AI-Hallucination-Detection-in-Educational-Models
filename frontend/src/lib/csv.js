@@ -76,7 +76,7 @@ export function parseBatchInput(text) {
       try {
         records = JSON.parse(trimmed);
       } catch {
-        return { items: [], errors: ["Invalid JSON array."] };
+        return { items: [], errors: ["This is not a valid JSON list."] };
       }
     } else {
       trimmed.split(/\r?\n/).forEach((line, i) => {
@@ -84,7 +84,7 @@ export function parseBatchInput(text) {
         try {
           records.push(JSON.parse(line));
         } catch {
-          errors.push(`Line ${i + 1}: invalid JSON.`);
+          errors.push(`Line ${i + 1} is not valid JSON.`);
         }
       });
     }
@@ -92,7 +92,7 @@ export function parseBatchInput(text) {
     const [header, ...rest] = parseCSV(trimmed);
     const keys = header.map((h) => ALIASES[h.trim().toLowerCase()] || null);
     if (!keys.includes("question") || !keys.includes("model_answer")) {
-      return { items: [], errors: ["CSV needs a header row with question and model_answer columns."] };
+      return { items: [], errors: ["The first line must be a header row with question and answer columns."] };
     }
     records = rest.map((cells) => Object.fromEntries(keys.map((k, i) => [k, cells[i]]).filter(([k]) => k)));
   }
@@ -103,8 +103,9 @@ export function parseBatchInput(text) {
       const key = ALIASES[k.toLowerCase()];
       if (key) norm[key] = typeof v === "string" ? v : v === null || v === undefined ? "" : String(v);
     }
-    if (!norm.question?.trim() || !norm.model_answer?.trim()) {
-      errors.push(`Row ${i + 1}: question and model_answer are required.`);
+    const missing = !norm.question?.trim() ? "question" : !norm.model_answer?.trim() ? "answer" : null;
+    if (missing) {
+      errors.push(`Row ${norm.id?.trim() || i + 1} has no ${missing}. Add one or remove the row.`);
       return;
     }
     items.push({ id: norm.id || String(i + 1), ...norm });

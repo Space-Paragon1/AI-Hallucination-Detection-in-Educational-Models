@@ -5,7 +5,25 @@ export class ApiError extends Error {
   constructor(message, status) {
     super(message);
     this.status = status;
+    this.offline = status === 0; // the API was not reached at all
   }
+}
+
+const UNREACHABLE = "The checker can't be reached. Is the API running?";
+
+let onReach = () => {};
+
+/** Calls `fn(true | false)` after every request, with whether the API answered. Returns the unsubscribe. */
+export function watchReachable(fn) {
+  onReach = fn;
+  return () => {
+    onReach = () => {};
+  };
+}
+
+function unreachable() {
+  onReach(false);
+  return new ApiError(UNREACHABLE, 0);
 }
 
 async function request(path, { method = "GET", body, signal } = {}) {
@@ -19,15 +37,19 @@ async function request(path, { method = "GET", body, signal } = {}) {
     });
   } catch (err) {
     if (err.name === "AbortError") throw err;
-    throw new ApiError("Cannot reach the API. Is the backend running on port 8000?", 0);
+    throw unreachable();
   }
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    const detail = Array.isArray(data.detail)
+    const data = await res.json().catch(() => null);
+    // The API always answers in JSON; a proxy in front of a stopped API does not.
+    if (data === null && res.status >= 500) throw unreachable();
+    onReach(true);
+    const detail = Array.isArray(data?.detail)
       ? data.detail.map((d) => d.msg).join("; ")
-      : data.detail || res.statusText;
+      : data?.detail || res.statusText;
     throw new ApiError(detail || `Request failed (${res.status})`, res.status);
   }
+  onReach(true);
   return res.json();
 }
 

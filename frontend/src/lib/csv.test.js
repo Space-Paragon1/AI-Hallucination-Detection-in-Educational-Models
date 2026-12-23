@@ -10,7 +10,7 @@ describe("csv", () => {
 
   it("parses CSV batches with header aliases", () => {
     const { items, errors } = parseBatchInput("prompt,answer,level\nSolve 2x = 4,x = 2,Algebra I\n,missing,\n");
-    expect(errors).toHaveLength(1);
+    expect(errors).toEqual(["Row 2 has no question. Add one or remove the row."]);
     expect(items).toEqual([{ id: "1", question: "Solve 2x = 4", model_answer: "x = 2", student_level: "Algebra I" }]);
   });
 
@@ -18,7 +18,7 @@ describe("csv", () => {
     const jsonl = '{"question": "q1", "model_answer": "a1"}\n{"question": "q2", "answer": "a2", "id": "x"}';
     expect(parseBatchInput(jsonl).items.map((i) => i.id)).toEqual(["1", "x"]);
     expect(parseBatchInput('[{"question": "q", "model_answer": "a"}]').items).toHaveLength(1);
-    expect(parseBatchInput("{bad").errors).toEqual(["Line 1: invalid JSON."]);
+    expect(parseBatchInput("{bad").errors).toEqual(["Line 1 is not valid JSON."]);
   });
 
   it("rejects CSV without required columns", () => {

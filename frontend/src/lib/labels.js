@@ -2,10 +2,10 @@
 // are blind (the system's verdict is never shown) and answers stay on the teacher's computer.
 
 export const LABELS = [
-  { key: "correct", title: "Correct", hint: "Every step and the final answer are right." },
-  { key: "wrong_answer", title: "Wrong answer", hint: "The final answer is wrong." },
-  { key: "flawed_reasoning", title: "Right answer, wrong step", hint: "The final answer is right, but a step is wrong." },
-  { key: "unsure", title: "Not sure", hint: "You cannot tell, or the question is unclear." },
+  { key: "correct", title: "Correct", hint: "The answer and the reasoning hold." },
+  { key: "wrong_answer", title: "Wrong answer", hint: "The final answer is not right." },
+  { key: "flawed_reasoning", title: "Right answer, invalid reasoning", hint: "It gets there by a step that doesn't hold." },
+  { key: "unsure", title: "Can't tell", hint: "You would not want to say either way." },
 ];
 
 export const needsStep = (label) => label === "wrong_answer" || label === "flawed_reasoning";

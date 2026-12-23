@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { download } from "../lib/csv.js";
 import { LABELS, isDone, needsStep, nextUndone, parseBatch, progress, storageKey, toJSONL, validAnnotator } from "../lib/labels.js";
+import { splitStep } from "../lib/maths.js";
+import { plural } from "../lib/words.js";
+import { Button, Field, FileButton, LinkButton, Maths, Message, Row, Work } from "./ui.jsx";
 
 const ANNOTATOR_KEY = "hg-annotator";
 
@@ -12,53 +15,173 @@ function loadSaved(batch, annotator) {
   }
 }
 
+function LabelHeader({ text, done, total, leave, onLeave }) {
+  return (
+    <header className="hg-head labelling">
+      <span className="count-text">{text}</span>
+      <div className="bar-slot">
+        {total > 0 && (
+          <div className="hg-track" role="progressbar" aria-label="Answers labelled" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+            <i style={{ width: `${(100 * done) / total}%` }} />
+          </div>
+        )}
+      </div>
+      <a className="hg-link" href="#check" onClick={onLeave}>
+        {leave}
+      </a>
+    </header>
+  );
+}
+
+function Start({ data, code, tried, prog, onCode, onFile, onStart, onExport }) {
+  const codeError = tried && !validAnnotator(code) && (code ? "Use letters, digits, - or _ only, and no spaces." : "Enter a short code to start.");
+  return (
+    <Row
+      className="first top fill"
+      page={
+        <>
+          <h1 className="hg-h1">Judge the tutor's answers yourself</h1>
+          <p className="hg-guide under">You will see one answer at a time. The system's verdict stays hidden so it can't sway you.</p>
+          <div className="label-start">
+            <div>
+              <span className="hg-lab">Answers to label</span>
+              <div className="hg-bar tight">
+                <FileButton accept=".jsonl,.json,.txt" onText={onFile}>
+                  {data ? "Load a different batch" : "Load a batch"}
+                </FileButton>
+                <span className="hg-label" role="status">
+                  {data?.items.length ? `${data.batch}: ${plural(data.items.length, "answer")}` : "The batch file you were sent (JSONL)"}
+                </span>
+              </div>
+              {data && !data.items.length && <Message>This file has no answers to label.</Message>}
+              {data?.errors.length > 0 && (
+                <p className="hg-label skipped">
+                  {plural(data.errors.length, "line")} skipped: {data.errors.slice(0, 3).join("; ")}
+                </p>
+              )}
+              {tried && !data && <Message>Load a batch to start.</Message>}
+            </div>
+            <Field
+              label="Your code"
+              hint="Short, and not your name"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={32}
+              value={code}
+              onChange={(e) => onCode(e.target.value.trim())}
+              placeholder="T7"
+              error={codeError}
+            />
+            <div className="hg-bar">
+              <Button primary onClick={onStart}>
+                {prog.done > 0 && prog.done < prog.total ? "Continue labelling" : "Start labelling"}
+              </Button>
+              {prog.done > 0 && <LinkButton onClick={onExport}>Export {plural(prog.done, "label")}</LinkButton>}
+            </div>
+            <p className="hg-label">Answers and labels stay in this browser until you export them.</p>
+          </div>
+        </>
+      }
+      margin={
+        <>
+          <h2>Your four choices</h2>
+          <ol className="choices-key">
+            {LABELS.map((l, i) => (
+              <li key={l.key}>
+                <strong>
+                  {i + 1} {l.title}
+                </strong>
+                <br />
+                <span className="hg-quiet">{l.hint}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      }
+    />
+  );
+}
+
+function Finished({ total, code, onExport, onReview, onAnother }) {
+  return (
+    <Row
+      className="first top fill"
+      page={
+        <>
+          <h1 className="hg-h1">{total === 1 ? "The answer is labelled" : `All ${total} answers labelled`}</h1>
+          <p className="hg-guide under">Your judgements are saved in this browser under code {code}. Export them to send them back.</p>
+          <div className="hg-bar start">
+            <Button primary onClick={onExport}>
+              Export {plural(total, "label")}
+            </Button>
+            <Button onClick={onAnother}>Load another batch</Button>
+            <LinkButton onClick={onReview}>Go through them again</LinkButton>
+          </div>
+        </>
+      }
+    />
+  );
+}
+
 // Teachers label real tutor answers here (roadmap phase 12). Blind: no API call, no verdict shown.
-export default function LabelView() {
-  const [annotator, setAnnotator] = useState(() => localStorage.getItem(ANNOTATOR_KEY) || "");
+export default function LabelView({ active }) {
+  const [code, setCode] = useState(() => localStorage.getItem(ANNOTATOR_KEY) || "");
   const [data, setData] = useState(null); // { items, errors, batch }
   const [labels, setLabels] = useState({});
   const [idx, setIdx] = useState(0);
-  const fileRef = useRef(null);
-  const codeOk = validAnnotator(annotator);
-  const items = data?.items || [];
-  const item = items[idx];
-  const entry = item ? labels[item.id] || {} : {};
+  const [view, setView] = useState("start"); // start, judge or done
+  const [tried, setTried] = useState(false);
 
-  const save = (next) => {
+  const items = data?.items || [];
+  const item = view === "judge" ? items[idx] : undefined;
+  const entry = item ? labels[item.id] || {} : {};
+  const prog = progress(items, labels);
+  const wantsStep = needsStep(entry.label);
+  const nextOpen = items.length ? nextUndone(items, labels, idx) : -1;
+
+  const update = (patch) => {
+    const next = { ...labels, [item.id]: { ...entry, ...patch, ts: new Date().toISOString() } };
     setLabels(next);
-    if (data) localStorage.setItem(storageKey(data.batch, annotator), JSON.stringify(next));
+    localStorage.setItem(storageKey(data.batch, code), JSON.stringify(next));
   };
-  const update = (patch) => save({ ...labels, [item.id]: { ...entry, ...patch, ts: new Date().toISOString() } });
   const choose = (key) => update({ label: key, step: needsStep(key) ? entry.step : undefined });
+  // A step can be picked before the judgement; picking one takes back "Correct" or "Can't tell".
+  const pickStep = (i) => update({ step: entry.step === i ? undefined : i, label: wantsStep ? entry.label : undefined });
   const go = (i) => setIdx(Math.max(0, Math.min(items.length - 1, i)));
 
-  const onAnnotator = (value) => {
-    setAnnotator(value);
+  const onCode = (value) => {
+    setCode(value);
     localStorage.setItem(ANNOTATOR_KEY, value);
     if (data) setLabels(loadSaved(data.batch, value));
   };
-
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const parsed = parseBatch(await file.text());
-    const batch = parsed.batch || file.name.replace(/\.jsonl?$/i, "");
+  const onFile = (text, name) => {
+    const parsed = parseBatch(text);
+    const batch = parsed.batch || name.replace(/\.jsonl?$/i, "");
     setData({ ...parsed, batch });
-    const saved = loadSaved(batch, annotator);
-    setLabels(saved);
-    const first = nextUndone(parsed.items, saved, parsed.items.length - 1);
-    setIdx(first < 0 ? 0 : first);
+    setLabels(loadSaved(batch, code));
   };
+  const start = () => {
+    setTried(true);
+    if (!items.length || !validAnnotator(code)) return;
+    const first = nextUndone(items, labels, items.length - 1);
+    setIdx(Math.max(0, first));
+    setView(first < 0 ? "done" : "judge");
+    setTried(false);
+  };
+  const next = () => {
+    if (!isDone(entry)) return;
+    if (nextOpen < 0) setView("done");
+    else setIdx(nextOpen);
+    window.scrollTo(0, 0);
+  };
+  const exportLabels = () => download(`labels-${data.batch}-${code}.jsonl`, `${toJSONL(items, labels, code)}\n`, "application/x-ndjson");
 
-  const exportLabels = () =>
-    download(`labels-${data.batch}-${annotator}.jsonl`, toJSONL(items, labels, annotator) + "\n", "application/x-ndjson");
-
-  // Keys 1-4 choose a label, arrows move; ignored while typing. Re-subscribed each render (cheap) so the
-  // handler always sees the current answer.
+  // Keys 1-4 choose, arrows move; ignored while typing. Re-subscribed each render (cheap) so the handler
+  // always sees the current answer.
   useEffect(() => {
+    if (!active || !item) return undefined;
     const onKey = (e) => {
-      if (!item || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       const n = Number(e.key);
       if (n >= 1 && n <= LABELS.length) choose(LABELS[n - 1].key);
       else if (e.key === "ArrowRight") go(idx + 1);
@@ -70,123 +193,95 @@ export default function LabelView() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const prog = progress(items, labels);
-  const nextOpen = items.length ? nextUndone(items, labels, idx) : -1;
-  const hint = LABELS.find((l) => l.key === entry.label)?.hint;
+  const hint = wantsStep
+    ? Number.isInteger(entry.step)
+      ? `First wrong step: step ${entry.step + 1}.`
+      : "Now select the first wrong step."
+    : entry.label
+      ? ""
+      : Number.isInteger(entry.step)
+        ? `Step ${entry.step + 1} selected. Choose 2 or 3.`
+        : "Press 1 to 4, or choose.";
 
   return (
-    <div className="label-view">
-      <section className="card form" aria-label="Labelling setup">
-        <h2>Label tutor answers</h2>
-        <p className="muted">
-          For teachers building the labelled test set. Load the batch file you were sent, judge each answer yourself, and export
-          your labels when you are done. The system&apos;s verdict is not shown, so your labels are independent of it. Answers and
-          labels stay in this browser until you export them.
-        </p>
-        <div className="row-gap label-setup">
-          <label className="field field-inline">
-            <span className="field-label">Your annotator code</span>
-            <input
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={annotator}
-              onChange={(e) => onAnnotator(e.target.value.trim())}
-              placeholder="e.g. t1"
-              aria-invalid={annotator !== "" && !codeOk}
-              aria-describedby="annotator-hint"
-              size={10}
-            />
-          </label>
-          <input ref={fileRef} type="file" accept=".jsonl,.json,.txt" onChange={onFile} hidden />
-          <button type="button" className="btn btn-primary" onClick={() => fileRef.current?.click()} disabled={!codeOk}>
-            Load batch
-          </button>
-          {data && (
-            <button type="button" className="btn btn-ghost" onClick={exportLabels} disabled={!prog.done}>
-              Export {prog.done} label{prog.done === 1 ? "" : "s"}
-            </button>
-          )}
-        </div>
-        <p id="annotator-hint" className="field-hint">
-          {annotator !== "" && !codeOk ? "Use the short code you were given (letters, digits, - or _), not your name." : "The code you were given, not your name."}
-        </p>
-        {data?.errors.length > 0 && (
-          <p className="error small" role="alert">
-            {data.errors.length} line{data.errors.length === 1 ? "" : "s"} skipped: {data.errors.slice(0, 3).join("; ")}
-          </p>
+    <>
+      <LabelHeader
+        text={item ? `${prog.done} of ${prog.total} labelled` : "Label"}
+        done={prog.done}
+        total={item ? prog.total : 0}
+        leave={item ? "Save and leave" : "Leave"}
+        onLeave={() => setView("start")}
+      />
+      <main className="hg-main" id={active ? "main" : undefined}>
+        {view === "start" && <Start {...{ data, code, tried, prog, onCode, onFile }} onStart={start} onExport={exportLabels} />}
+        {view === "done" && (
+          <Finished
+            total={prog.total}
+            code={code}
+            onExport={exportLabels}
+            onReview={() => {
+              setIdx(0);
+              setView("judge");
+            }}
+            onAnother={() => {
+              setData(null);
+              setLabels({});
+              setView("start");
+            }}
+          />
         )}
-      </section>
-
-      {data && !items.length && <p className="card muted">This file has no answers to label.</p>}
-
-      {item && (
-        <section className="card label-item" aria-label={`Answer ${idx + 1} of ${items.length}`}>
-          <div className="label-head">
-            <span className="muted small">
-              Batch {data.batch} · answer {idx + 1} of {items.length} · {prog.done} labelled
-            </span>
-            <progress max={prog.total} value={prog.done} aria-label="Labelled so far" />
-          </div>
-          <p className="label-question">{item.question}</p>
-          {item.studentLevel && <p className="muted small">Student level: {item.studentLevel}</p>}
-
-          <div className="label-choices" role="group" aria-label="Your judgement">
-            {LABELS.map((l, i) => (
-              <button key={l.key} type="button" className="btn" aria-pressed={entry.label === l.key} onClick={() => choose(l.key)}>
-                <span className="kbd" aria-hidden="true">
-                  {i + 1}
-                </span>{" "}
-                {l.title}
-              </button>
-            ))}
-          </div>
-          <p className="muted small label-hint" aria-live="polite">
-            {hint || "Read the answer, then choose. Keys 1–4 choose, arrow keys move between answers."}
-            {needsStep(entry.label) && !Number.isInteger(entry.step) && <strong> Click the first wrong step below.</strong>}
-          </p>
-
-          <ol className="label-steps">
-            {item.steps.map((s, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  className="label-step"
-                  aria-pressed={needsStep(entry.label) && entry.step === i}
-                  disabled={!needsStep(entry.label)}
-                  onClick={() => update({ step: i })}
-                >
-                  <span className="label-step-n">Step {i + 1}</span>
-                  <span className="mono label-step-text">{s}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-
-          <label className="field">
-            <span className="field-label">Note (optional)</span>
-            <textarea rows={2} value={entry.note || ""} onChange={(e) => update({ note: e.target.value })} maxLength={2000} />
-          </label>
-
-          <div className="form-row">
-            <div className="row-gap">
-              <button type="button" className="btn btn-ghost" onClick={() => go(idx - 1)} disabled={idx === 0}>
-                Previous
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => go(idx + 1)} disabled={idx === items.length - 1}>
-                Next
-              </button>
-            </div>
-            {nextOpen >= 0 ? (
-              <button type="button" className="btn btn-primary" onClick={() => setIdx(nextOpen)} disabled={!isDone(entry)}>
-                Next unlabelled
-              </button>
-            ) : (
-              <span className="pill tone-good">All {items.length} labelled: export them</span>
-            )}
-          </div>
-        </section>
-      )}
-    </div>
+        {item && (
+          <Row
+            className="first fill roomy"
+            page={
+              <>
+                <div className="hg-label">
+                  Question {idx + 1} of {items.length}
+                  {item.studentLevel && `, ${item.studentLevel}`}
+                </div>
+                <h1 className="label-question">
+                  <Maths src={item.question} />
+                </h1>
+                <div className="hg-label label-steps">{wantsStep ? "Tutor's answer. Select the first wrong step." : "Tutor's answer"}</div>
+                <ol>
+                  {item.steps.map((s, i) => (
+                    <li key={i}>
+                      <button type="button" className="hg-pick" aria-pressed={entry.step === i} onClick={() => pickStep(i)}>
+                        <span className="hg-label n">Step {i + 1}</span>
+                        <span className="b">
+                          <Work parts={splitStep(s)} size="md" />
+                        </span>
+                        {entry.step === i && <span className="picked">First wrong step</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            }
+            margin={
+              <>
+                <h2 id="judge">Is the tutor right?</h2>
+                <div role="group" aria-labelledby="judge" className="choices">
+                  {LABELS.map((l, i) => (
+                    <button key={l.key} type="button" className="hg-choice" aria-pressed={entry.label === l.key} onClick={() => choose(l.key)}>
+                      <kbd>{i + 1}</kbd>
+                      <span>{l.title}</span>
+                    </button>
+                  ))}
+                </div>
+                <p aria-live="polite" className="choice-hint">
+                  {hint}
+                </p>
+                <Field as="textarea" label="Note" hint="Optional" rows={2} maxLength={2000} value={entry.note || ""} onChange={(e) => update({ note: e.target.value })} />
+                <Button primary className="wide" onClick={next} disabled={!isDone(entry)}>
+                  {nextOpen < 0 || (prog.total - prog.done === 0) ? "Finish" : "Next answer"}
+                </Button>
+                {idx > 0 && <LinkButton onClick={() => go(idx - 1)}>Back to the previous answer</LinkButton>}
+              </>
+            }
+          />
+        )}
+      </main>
+    </>
   );
 }

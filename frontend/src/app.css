@@ -1,0 +1,177 @@
+/* What the app needed on top of the design system in hg.css, which is kept as delivered.
+   Same tokens, same section order. */
+
+:root, .hg {
+  --font-ui: "Public Sans Variable", "Public Sans", Arial, sans-serif;
+  --font-maths: "STIX Two Text Variable", "STIX Two Text", "STIX Two Math", "Times New Roman", serif;
+}
+/* Safari rubber-bands past the app root, so the page behind it needs the same ground. */
+html { background: #FCFDFE; }
+html[data-theme="dark"] { background: #11161E; }
+body { margin: 0; }
+.hg [hidden] { display: none !important; }
+.hg .contents { display: contents; }
+.hg strong { font-weight: 600; }
+.hg main:focus, .hg h1:focus, .hg h1:focus-visible { outline: none; }
+.hg code { font: 400 0.92em/1.5 ui-monospace, "SFMono-Regular", Menlo, monospace; overflow-wrap: anywhere; }
+.skip-link { position: absolute; z-index: 10; left: 12px; top: -60px; padding: 10px 16px; background: var(--ground); border: 1px solid var(--control); border-radius: var(--r-md); font-weight: 600; }
+.skip-link:focus { top: 8px; }
+
+/* Header and recent checks */
+.hg-recent { white-space: normal; max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
+.hg-recent h2 { padding-bottom: 10px; }
+.hg-recent .outcome { display: block; font-weight: 600; color: var(--tone); }
+.hg-recent .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 400 18px/1.4 var(--font-maths); }
+.hg-recent .risk { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hg-recent li button:hover { background: var(--surface); }
+.hg-recent .empty { padding: 0 0 12px; }
+.hg-recent .actions { border-top: 1px solid var(--rule); padding-top: 4px; }
+
+/* Sheet */
+.hg-guide.under { margin-top: 14px; }
+.under-s { margin-top: 10px !important; }
+.hg h2.next { margin-top: 20px; }
+.hg-link.next { margin-top: 12px; }
+.hg .hint { font-weight: 400; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.hg-row.flush > * { padding-top: 0; }
+.hg-row.unruled > .m { border-left-color: transparent; }
+.hg-row.group .hg-note { font-size: var(--text-body); }
+.question { font: 400 27px/1.35 var(--font-maths) !important; overflow-wrap: anywhere; }
+.nothing { font: 400 18px/1.45 var(--font-ui); }
+.hg-guide .mx, .hg-label .mx, .hg-note .mx { font-size: 1.08em; }
+.hg-claims .v, .hg-work, .hg-why { overflow-wrap: anywhere; }
+.hg-claims.sm .v { max-width: 100%; }
+
+/* Working: a middle and a small size for long lines, and lines that mix words and maths */
+.hg-work.sm { font-size: 25px; }
+.hg-row.is-block.step .hg-work.sm { font-size: 32px; }
+.hg-work.mixed, .hg-row.compact .hg-work.mixed, .hg-row.maybe .hg-work.mixed { font: 400 23px/1.5 var(--font-maths); }
+.hg-row.is-block.step .hg-work.mixed { font: 400 26px/1.5 var(--font-maths); }
+.hg-row.maybe .hg-work.md { font-size: 42px; }
+.hg-row.maybe .hg-work.sm { font-size: 32px; }
+.hg-row.maybe .hg-icon, .hg-row.maybe .hg-mark { color: var(--ink); }
+.hg-why.sm { font-size: 20px; }
+/* A short formula moves to the next line whole instead of breaking at its equals sign. */
+.hg-why .mx, .hg-label .mx { display: inline-block; max-width: 100%; }
+
+/* Maths the prototype did not have */
+.mx sub { font-size: 0.66em; line-height: 0; vertical-align: -0.28em; }
+.mx sup sup, .mx sup sub { font-size: 0.8em; }
+.mx sup .o { padding: 0 0.1em; }
+.mx .index { margin-right: -0.5em; }
+.mx .matrix { display: inline-grid; vertical-align: middle; gap: 0.12em 0; margin: 0 0.12em; padding: 0.1em 0.3em; font-size: 0.82em; line-height: 1.2; border: 0 solid currentColor; border-width: 0 0.06em; }
+.mx .matrix .r { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.75em; text-align: center; }
+.mx .matrix.square { background: linear-gradient(currentColor, currentColor) 0 0, linear-gradient(currentColor, currentColor) 0 100%, linear-gradient(currentColor, currentColor) 100% 0, linear-gradient(currentColor, currentColor) 100% 100%; background-size: 0.22em 0.06em; background-repeat: no-repeat; }
+.mx .matrix.round { border-radius: 0.7em; }
+.hg code.raw { font-size: 0.72em; }
+
+/* Risk, details and feedback */
+.risk-head { display: flex; align-items: baseline; gap: 12px; }
+.panels { gap: 0 32px !important; margin-top: 10px; }
+.panel { border-top: 1px solid var(--rule); padding: 14px 0; margin-top: 6px; }
+.panel > .hg-label { margin-top: 6px; }
+.facts { margin-top: 8px !important; display: flex; flex-direction: column; gap: 8px; }
+.facts > div { display: flex; justify-content: space-between; gap: 24px; }
+.facts dt { flex: 1 1 auto; min-width: 0; }
+.facts dd { flex: 0 1 auto; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.facts .amount { display: inline-block; min-width: 2.4em; font-variant-numeric: tabular-nums; }
+.raw-signals { margin-top: 10px; }
+.raw-signals summary { min-height: 44px; line-height: 44px; cursor: pointer; color: var(--accent); font-weight: 600; font-size: var(--text-ui); }
+.raw-signals pre { margin: 0; max-height: 320px; overflow: auto; font: 400 13px/1.55 ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.answers { margin-top: 12px; }
+.answers .hg-link { padding: 0 6px; }
+.hg-btn[aria-disabled="true"] { cursor: default; }
+.hg-btn.primary[aria-disabled="true"] { opacity: 0.7; }
+.thanks { min-height: 1.5em; margin-top: 8px !important; }
+.note { margin-top: 12px; }
+.note .hg-btn { margin-top: 8px; }
+
+/* Forms */
+.fields { display: flex; flex-direction: column; gap: 24px; padding-bottom: 18px; }
+.submit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; }
+.submit .field { flex: 0 1 260px; }
+.submit .hg-btn { min-height: 48px; }
+.submit > .hg-label { line-height: 48px; }
+.examples { margin-top: 6px !important; }
+.hg-field.maths::placeholder { opacity: 0.85; }
+.hg-field.code { font: 400 15px/1.7 ui-monospace, "SFMono-Regular", Menlo, monospace; }
+.go { margin-top: 20px; }
+.start { margin-top: 28px; }
+.hg-btn.file { position: relative; overflow: clip; cursor: pointer; }
+.hg-btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.hg-btn.file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hg-btn.file.off, .hg-link:disabled { opacity: 0.5; }
+.needs { margin-top: 10px !important; display: flex; flex-direction: column; gap: 10px; }
+.needs dt { font-weight: 600; }
+
+/* Live */
+.hg-track.spaced, .hg-label.spaced { margin-top: 12px; }
+.hg-track i.stop { width: 5px; top: -8px; bottom: -8px; }
+.play { min-width: 116px; }
+.speed { display: flex; align-items: center; gap: 12px; }
+
+/* Batch and report */
+.batch { table-layout: fixed; }
+.batch th:nth-child(1) { width: 7%; }
+.batch th:nth-child(2) { width: 30%; }
+.batch th:nth-child(3) { width: 25%; }
+.batch th:nth-child(4) { width: 8%; }
+.batch th:nth-child(5) { width: 11%; }
+.batch :is(td, th) { overflow-wrap: anywhere; }
+.batch .small { font: 400 15px/1 var(--font-ui); color: var(--ink-2); }
+.hg h2.title { font: 500 27px/1.2 var(--font-maths); }
+.title + .hg-label { margin-top: 4px; }
+.hg-label.below { margin-bottom: 8px; }
+.hg-tally { margin-top: 24px !important; }
+.counts { display: flex; flex-direction: column; gap: 14px; }
+.count { display: flex; justify-content: space-between; gap: 16px; }
+.count:last-child { border-top: 1px solid var(--rule); padding-top: 14px; }
+.count dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.hg-bars { margin-top: 4px; }
+.hg-bars.narrow .hg-barrow { grid-template-columns: 132px minmax(0, 1fr); }
+.hg-barrow .v { white-space: nowrap; }
+.kind-examples { margin-top: 18px; border-top: 1px solid var(--rule); padding-top: 14px; }
+.kind-examples li, .queue li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 28px; padding: 10px 0; }
+.kind-examples li + li { border-top: 1px solid var(--rule); }
+.kind-examples .q { flex: 1 1 250px; font: 400 22px/1.35 var(--font-maths); }
+.kind-examples .pair { display: flex; align-items: baseline; gap: 8px; font: 400 22px/1.35 var(--font-maths); }
+.kind-examples .pair .hg-label { font-family: var(--font-ui); }
+.kind-examples .why { flex: 1 1 60%; }
+.queue { padding-top: 6px !important; }
+.queue li { align-items: center; }
+.queue .q { flex: 1 1 320px; font: 400 23px/1.35 var(--font-maths); }
+
+/* Label */
+.labelling { flex-wrap: nowrap !important; padding-top: 10px !important; padding-bottom: 10px !important; }
+.labelling .count-text { font-weight: 600; white-space: nowrap; }
+.labelling .bar-slot { flex: 1 1 auto; }
+.labelling .hg-link { text-decoration: none; white-space: nowrap; }
+.label-start { display: flex; flex-direction: column; gap: 24px; margin-top: 32px; max-width: 440px; }
+.skipped { margin-top: 8px !important; }
+.choices-key { display: flex; flex-direction: column; gap: 14px; margin-top: 12px !important; }
+.label-question { font: 400 36px/1.3 var(--font-maths); margin-top: 4px !important; overflow-wrap: anywhere; }
+.label-steps { margin: 36px 0 6px; }
+.hg-pick .hg-work.mixed { font-size: 25px; }
+.hg-pick .picked { flex: none; font-weight: 600; color: var(--accent); }
+.choices { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.choice-hint { min-height: 48px; margin-top: 14px !important; font-weight: 600; }
+.hg-btn.wide { width: 100%; min-height: 52px; margin-top: 16px; }
+
+@container hg (max-width: 860px) {
+  .hg-recent { max-height: 75vh; }
+  .question { font-size: 22px !important; }
+  .hg-row.flush > .p { padding-top: 0; }
+  .hg-work.sm { font-size: 21px; }
+  .hg-row.is-block.step .hg-work.sm, .hg-row.maybe .hg-work.sm { font-size: 24px; }
+  .hg-row.maybe .hg-work.md { font-size: 30px; }
+  .hg-work.mixed, .hg-row.compact .hg-work.mixed, .hg-row.maybe .hg-work.mixed { font-size: 20px; }
+  .hg-row.is-block.step .hg-work.mixed { font-size: 21px; padding-right: 20px; }
+  .label-question { font-size: 27px; }
+  .label-steps { margin-top: 20px; }
+  .hg-pick .hg-work.mixed { font-size: 20px; }
+  .facts > div { gap: 16px; }
+  .submit .field, .submit .hg-btn { flex: 1 1 100%; }
+  .hg-t.hg-stack-s .num.apart { padding-right: 0; text-align: right; }
+  .kind-examples .q, .kind-examples .why { flex: 1 1 100%; }
+}

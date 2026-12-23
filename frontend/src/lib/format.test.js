@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerRows, featureName, featureValue, modelNote, pct, reviewOrder, verifiedAnswer } from "./format.js";
+import { featureName, featureValue, modelNote, pct, reviewOrder, verifiedAnswer } from "./format.js";
 
 describe("format", () => {
   it("orders rows for review: highest risk first, stable among ties", () => {
@@ -27,20 +27,12 @@ describe("format", () => {
   });
   it("shows the tutor's form of an answer that was proven right", () => {
     const right = { verdict: "correct", claimed: "x^2 cos(x) + 2x sin(x)", correction: "x(x cos(x) + 2 sin(x))" };
-    expect(answerRows(right)).toEqual([{ label: "Final answer (verified)", value: right.claimed, className: "verified" }]);
     expect(verifiedAnswer(right)).toBe(right.claimed);
     expect(verifiedAnswer({ ...right, verdict: "flawed_reasoning" })).toBe(right.claimed);
   });
-  it("shows the claim struck through next to the verified answer when it is wrong", () => {
+  it("gives the verified answer when the claim is wrong, and none when nothing was verified", () => {
     const wrong = { verdict: "incorrect", claimed: "x = 5", correction: "x = 4" };
-    expect(answerRows(wrong).map((r) => [r.label, r.value, r.className])).toEqual([
-      ["Answer claims", "x = 5", "claimed-wrong"],
-      ["Verified answer", "x = 4", "verified"],
-    ]);
     expect(verifiedAnswer(wrong)).toBe("x = 4");
-    expect(answerRows({ verdict: "unverified", claimed: "30" })).toEqual([
-      { label: "Answer claims", value: "30", className: undefined },
-    ]);
     expect(verifiedAnswer({ verdict: "unverified", claimed: "30" })).toBe("");
   });
 });

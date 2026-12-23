@@ -146,7 +146,7 @@ and a wrong step that the next step does not withdraw returns `recommendation: "
 can be stopped and redone before the student sees anything ([API](#streaming)). On held-out answers it stops 45% of the wrong HG-Bench answers and 137 of the 167 ProcessBench test errors it catches at all before they are finished, typically with 60–80% of the answer written; every confirmed alert agreed with the finished verdict, and it raised no alert on a correct answer that the finished check would have passed. See
 [docs/results.md](docs/results.md#streaming-verification).
 
-![Live check: the tutor is stopped at a wrong expansion, after 68% of its answer was written](docs/assets/ui-live-check.png)
+![Live check: the tutor is stopped at a wrong step, before it writes its final answer](docs/assets/ui-live-check.png)
 
 ### Word problems: a language model translates, the system solves
 
@@ -199,7 +199,7 @@ person has checked these labels.** On the 74 held-out answers v1.11.0 blocks 6 o
 gave the same figures: none of these 74 questions is of a type added in v1.11.0.
 [Method and limits](docs/teacher_study.md#ai-labelled-round-december-2026).
 
-![Label tab: a teacher marks an answer wrong and clicks its first wrong step; the system's verdict is never shown](docs/assets/ui-label.png)
+![Label screen: a teacher judges an answer and selects its first wrong step; the system's verdict is never shown](docs/assets/ui-label.png)
 
 ## Quick start
 
