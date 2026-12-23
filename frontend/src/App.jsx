@@ -217,6 +217,7 @@ export default function App() {
               <ResultView
                 key={current.id}
                 result={current.result}
+                askFeedback={meta?.feedback !== false}
                 input={current.input}
                 onEdit={() => setEditing(true)}
                 onCopyLink={() => navigator.clipboard?.writeText(linkFor(current.input)) ?? Promise.reject(new Error("No clipboard"))}

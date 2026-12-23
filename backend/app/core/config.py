@@ -36,6 +36,8 @@ def _env_list(name: str, default: list[str]) -> list[str]:
 class Settings:
     model_path: Path
     feedback_path: Path
+    # Off where nothing written to disk lasts (a serverless host): better no question than a lost answer.
+    feedback_enabled: bool = True
     cors_origins: list[str] = field(default_factory=list)
     max_question_chars: int = 2_000
     max_answer_chars: int = 6_000
@@ -61,6 +63,7 @@ def get_settings() -> Settings:
     return Settings(
         model_path=Path(os.getenv("HG_MODEL_PATH", BACKEND_DIR / "models" / "risk_model.json")),
         feedback_path=Path(os.getenv("HG_FEEDBACK_PATH", BACKEND_DIR / "data" / "feedback.jsonl")),
+        feedback_enabled=os.getenv("HG_FEEDBACK", "on").strip().lower() not in ("off", "0", "false"),
         cors_origins=_env_list(
             "HG_CORS_ORIGINS",
             ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8080"],

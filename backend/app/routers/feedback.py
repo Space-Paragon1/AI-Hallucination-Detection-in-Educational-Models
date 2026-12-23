@@ -17,6 +17,8 @@ _write_lock = threading.Lock()
 @router.post("/v1/feedback", response_model=FeedbackResponse, summary="Record a human correctness label")
 def feedback(req: FeedbackRequest) -> FeedbackResponse:
     settings = get_settings()
+    if not settings.feedback_enabled:
+        raise HTTPException(403, "feedback is not collected on this server")
     if len(req.question) > settings.max_question_chars or len(req.model_answer) > settings.max_answer_chars:
         raise HTTPException(413, "question or model_answer exceeds the configured size limit")
     path = settings.feedback_path

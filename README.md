@@ -217,6 +217,20 @@ on :8000. Teacher feedback is kept in the `feedback` volume. On macOS without Do
 
 `make help` lists every task: `lint`, `test`, `reproduce`, `retrain`, and more.
 
+### Hosting it
+
+`vercel.json` runs the UI and the API container as one site on Vercel. Import the repository there and set
+these variables; every push to `master` then deploys.
+
+| Variable | Value | Why |
+|---|---|---|
+| `PORT` | `8000` | The port the container listens on |
+| `HG_FEEDBACK` | `off` | There is no lasting disk, so answers to "is the tutor correct?" would be lost; the UI stops asking |
+| `HG_MAX_BATCH_ITEMS`, `HG_MAX_REPORT_ITEMS` | `50`, `100` | Keeps the slowest request within the host's time limit |
+
+The API writes questions and answers nowhere when feedback is off. "Copy link to this check" puts them in the
+address, so a host's request log can hold the ones people share that way.
+
 ## API
 
 ```bash

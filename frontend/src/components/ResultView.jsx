@@ -226,7 +226,7 @@ export function LoadingView({ input }) {
   );
 }
 
-export default function ResultView({ result, input, onEdit, onCopyLink }) {
+export default function ResultView({ result, input, askFeedback = true, onEdit, onCopyLink }) {
   const [copied, setCopied] = useState(null); // null, true or false
   const title = useRef(null);
   const outcome = outcomeOf(result);
@@ -274,7 +274,7 @@ export default function ResultView({ result, input, onEdit, onCopyLink }) {
             <Details result={result} />
           </>
         }
-        margin={<Feedback input={input} result={result} />}
+        margin={askFeedback && <Feedback input={input} result={result} />}
       />
       <Blank />
     </>

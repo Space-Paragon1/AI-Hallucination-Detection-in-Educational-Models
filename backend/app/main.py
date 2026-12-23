@@ -142,6 +142,7 @@ def create_app() -> FastAPI:
             problem_kinds=PROBLEM_KINDS,
             categories={c.code: {"label": c.label, "explanation": c.explanation} for c in CATEGORIES.values()},
             evidence_bounds=EVIDENCE_BOUNDS,
+            feedback=settings.feedback_enabled,
             limits={
                 "max_question_chars": settings.max_question_chars,
                 "max_answer_chars": settings.max_answer_chars,

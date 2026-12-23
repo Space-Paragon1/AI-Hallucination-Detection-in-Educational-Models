@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from backend.app.core.config import get_settings
+
 WRONG = {"question": "Solve for x: 2x + 3 = 11", "model_answer": "2x = 8 -> x = 5", "student_level": "Algebra I"}
 RIGHT = {"question": "Solve for x: 2x + 3 = 11", "model_answer": "2x = 8 -> x = 4", "student_level": "Algebra I"}
 
@@ -89,3 +91,13 @@ def test_feedback_written_to_configured_path(client, feedback_path):
 def test_openapi_hides_legacy_routes(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert "/v1/score" in paths and "/score" not in paths and "/feedback" not in paths
+
+
+def test_feedback_can_be_switched_off(client, monkeypatch):
+    assert client.get("/v1/meta").json()["feedback"] is True
+    monkeypatch.setenv("HG_FEEDBACK", "off")
+    get_settings.cache_clear()
+    try:
+        assert client.post("/v1/feedback", json={**RIGHT, "user_label_hallucinated": 0}).status_code == 403
+    finally:
+        get_settings.cache_clear()

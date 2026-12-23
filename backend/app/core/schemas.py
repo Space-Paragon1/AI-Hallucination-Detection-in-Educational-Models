@@ -233,3 +233,4 @@ class MetaResponse(BaseModel):
     categories: dict[str, dict[str, str]] = Field(default_factory=dict)
     evidence_bounds: dict[str, tuple[float, float]]
     limits: dict[str, float | int | str]
+    feedback: bool = Field(True, description="Whether POST /v1/feedback is accepted on this server.")
