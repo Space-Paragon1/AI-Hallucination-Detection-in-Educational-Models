@@ -2,6 +2,8 @@
 
 **Catches wrong answers from AI math tutors before a student sees them, and says which step is wrong.**
 
+**Try it: [hallucination-guard.vercel.app](https://hallucination-guard.vercel.app)**
+
 Hallucination Guard sits between a tutoring model and the student. Given the question and the tutor's
 answer, it parses the problem, re-solves it with SymPy, checks the final answer *and every
 intermediate step*, and returns:
