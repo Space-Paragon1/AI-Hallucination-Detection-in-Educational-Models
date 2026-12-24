@@ -230,6 +230,9 @@ these variables; every push to `master` then deploys.
 | `HG_FEEDBACK` | `off` | There is no lasting disk, so answers to "is the tutor correct?" would be lost; the UI stops asking |
 | `HG_MAX_BATCH_ITEMS`, `HG_MAX_REPORT_ITEMS` | `50`, `100` | Keeps the slowest request within the host's time limit |
 
+Add a rate limit too, as the API has none of its own. The public site allows each IP address 200 requests per 60
+seconds on paths starting with `/v1/`, set as a rule in the project's Vercel Firewall.
+
 The API writes questions and answers nowhere when feedback is off. "Copy link to this check" puts them in the
 address, so a host's request log can hold the ones people share that way.
 
