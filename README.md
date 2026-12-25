@@ -262,7 +262,7 @@ curl -s localhost:8000/v1/score -H 'Content-Type: application/json' -d '{
      "message": "Invalid step: 2x = 12 does not imply x = 5 (solution changes from x = 6 to x = 5)."}
   ],
   "thresholds": {"medium": 0.35, "high": 0.65},
-  "model": {"source": "model+evidence", "model_risk": 0.99, "evidence_bounds": [0.9, 1.0], "version": "1.0.0+…"},
+  "model": {"source": "model+evidence", "model_risk": 0.99, "evidence_bounds": [0.9, 1.0], "version": "1.11.0+…"},
   "contributions": {"…": 0.0}, "features": {"…": 0.0}, "latency_ms": 9.1, "request_id": "…"
 }
 ```
@@ -383,6 +383,7 @@ make eval-trig   # regenerate the trigonometric-equation set and score its dev s
 make eval-cond   # regenerate the systems / integer-conditions set and score its dev split
 make eval-matrix # regenerate the matrix set and score its dev split
 make eval-identity # regenerate the proofs-of-identities set and score its dev split
+make eval-school # regenerate the school-question set and score its dev split
 make eval-teacher  # build the teacher-labelled splits from data/teacher/labels and score dev
 ```
 
